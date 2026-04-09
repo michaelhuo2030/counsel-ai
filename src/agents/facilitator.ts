@@ -72,16 +72,21 @@ export async function runFacilitator(
     systemPrompt: FACILITATOR_SYSTEM_PROMPT,
     maxTurns: 3,
     allowedTools: [],
-    includePartialMessages: true,
   });
 
   let fullText = "";
 
   for await (const event of agent.query(prompt)) {
     const e = event as any;
-    if (e.type === "partial_message" && e.partial?.type === "text" && e.partial?.text) {
-      fullText += e.partial.text;
-      sendSSE(res, { type: "facilitator_chunk", chunk: e.partial.text });
+    if (e.type === "assistant") {
+      const text = e.message?.content
+        ?.filter((b: any) => b.type === "text")
+        .map((b: any) => b.text)
+        .join("") ?? "";
+      if (text) {
+        fullText += text;
+        sendSSE(res, { type: "facilitator_chunk", chunk: text });
+      }
     }
   }
 
@@ -99,11 +104,17 @@ export async function chatWithFacilitator(
   const agent = getFacilitatorAgent(sessionKey);
   let fullText = "";
 
-  for await (const event of agent.query(userMessage, { includePartialMessages: true })) {
+  for await (const event of agent.query(userMessage)) {
     const e = event as any;
-    if (e.type === "partial_message" && e.partial?.type === "text" && e.partial?.text) {
-      fullText += e.partial.text;
-      sendSSE(res, { type: "facilitator_chunk", chunk: e.partial.text });
+    if (e.type === "assistant") {
+      const text = e.message?.content
+        ?.filter((b: any) => b.type === "text")
+        .map((b: any) => b.text)
+        .join("") ?? "";
+      if (text) {
+        fullText += text;
+        sendSSE(res, { type: "facilitator_chunk", chunk: text });
+      }
     }
   }
 

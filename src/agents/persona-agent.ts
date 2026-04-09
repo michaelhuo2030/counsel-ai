@@ -25,7 +25,6 @@ export async function runPersona(
     model: "claude-sonnet-4-6",
     maxTurns: 3,
     allowedTools: [],
-    includePartialMessages: true,
   });
 
   sendSSE(res, { type: "persona_start", name: persona.name });
@@ -34,9 +33,15 @@ export async function runPersona(
 
   for await (const event of agent.query(`${skillPrompt}\n\n---\n\n${prompt}`)) {
     const e = event as any;
-    if (e.type === "partial_message" && e.partial?.type === "text" && e.partial?.text) {
-      fullText += e.partial.text;
-      sendSSE(res, { type: "persona_chunk", name: persona.name, chunk: e.partial.text });
+    if (e.type === "assistant") {
+      const text = e.message?.content
+        ?.filter((b: any) => b.type === "text")
+        .map((b: any) => b.text)
+        .join("") ?? "";
+      if (text) {
+        fullText += text;
+        sendSSE(res, { type: "persona_chunk", name: persona.name, chunk: text });
+      }
     }
   }
 

@@ -774,6 +774,118 @@ async function submitS3() {
   }
 }
 
+// ── S4: 幕僚并行发言 ────────────────────────────────────
+let s4Opinions = {}; // {personaId: {text, done}}
+
+async function initS4() {
+  s4Opinions = {};
+  document.getElementById('s4-sub').textContent = '幕僚们正在发言…';
+  document.getElementById('s4-cards').innerHTML = '';
+
+  // 初始化所有幕僚卡片为 loading
+  const container = document.getElementById('s4-cards');
+  PERSONAS.forEach((p, i) => {
+    s4Opinions[p.id] = {text: '', done: false};
+    const card = document.createElement('div');
+    card.className = 'ocard';
+    card.id = 's4-card-' + p.id;
+    card.onclick = () => openSpeech(p.id);
+    card.innerHTML = `<div class="ocard-n">${p.emoji} ${p.name} · 等待发言</div>
+      <div class="ocard-t"><span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span></div>`;
+    container.appendChild(card);
+    setRingOne(i, 'waiting');
+  });
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/opinions`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({})
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let personaTexts = {};
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'persona_start') {
+            const idx = PERSONAS.findIndex(p => p.name === ev.name || p.id === ev.name);
+            if (idx >= 0) setRingOne(idx, 'speaking');
+            personaTexts[ev.name] = '';
+            updateS4Card(ev.name, '', false);
+          } else if (ev.type === 'persona_chunk') {
+            if (!personaTexts[ev.name]) personaTexts[ev.name] = '';
+            personaTexts[ev.name] += ev.chunk;
+            updateS4Card(ev.name, personaTexts[ev.name], false);
+          } else if (ev.type === 'persona_done') {
+            const idx = PERSONAS.findIndex(p => p.name === ev.name || p.id === ev.name);
+            if (idx >= 0) setRingOne(idx, 'done');
+            const p = PERSONAS[idx];
+            if (p) s4Opinions[p.id] = {text: personaTexts[ev.name] || '', done: true};
+            updateS4Card(ev.name, personaTexts[ev.name] || '', true);
+          } else if (ev.type === 'step_done') {
+            document.getElementById('s4-sub').textContent = '点击卡片查看完整发言';
+            setRingAll('done');
+          } else if (ev.type === 'error') {
+            showError('s4-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) {
+    showError('s4-error', '生成失败：' + e.message);
+  }
+}
+
+function updateS4Card(nameOrId, text, isDone) {
+  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
+  if (!p) return;
+  const card = document.getElementById('s4-card-' + p.id);
+  if (!card) return;
+
+  const statusLabel = isDone ? '发言完毕 ↗' : (text ? '发言中…' : '等待发言');
+  const preview = text
+    ? `<div class="ocard-t${!isDone ? ' cur' : ''}">${escHtml(text)}</div>`
+    : `<div class="ocard-t"><span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span></div>`;
+
+  card.className = 'ocard' + (isDone ? ' on' : '');
+  card.innerHTML = `<div class="ocard-n">${p.emoji} ${p.name} · ${statusLabel}</div>${preview}`;
+  if (isDone) card.onclick = () => openSpeech(p.id);
+}
+
+function openSpeech(personaId) {
+  const p = PERSONAS.find(p => p.id === personaId);
+  const opinion = s4Opinions[personaId];
+  if (!p || !opinion || !opinion.text) return;
+
+  document.getElementById('view-step').style.display = 'none';
+  document.getElementById('view-speech').style.display = 'flex';
+  document.getElementById('view-speech').style.flexDirection = 'column';
+  document.getElementById('speech-back-label').textContent = '完整发言';
+  document.getElementById('speech-hdr').innerHTML = `
+    <div class="speech-hdr-av">${p.emoji}</div>
+    <div>
+      <div class="speech-hdr-name">${p.name}</div>
+      <div class="speech-hdr-meta">${p.tagline || ''} · S4 发言</div>
+    </div>`;
+  document.getElementById('speech-body').innerHTML = md(opinion.text);
+}
+
+function closeSpeech() {
+  document.getElementById('view-speech').style.display = 'none';
+  document.getElementById('view-step').style.display = 'flex';
+}
+
 // ── HELPERS ─────────────────────────────────────────────
 function escHtml(str) {
   return String(str)
@@ -822,8 +934,8 @@ if (!projectId) {
             showStep('s3');
             initS3();
           } else if (step >= 3) {
-            showStep('s3');
-            document.getElementById('s3-sub').textContent = '事实问题已完成';
+            showStep('s4');
+            initS4();
           } else {
             showStep('s1');
           }
