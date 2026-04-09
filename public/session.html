@@ -425,6 +425,13 @@ async function submitS1() {
     });
     const session = await resp.json();
     sessionId = session.id;
+    // 用困境内容更新项目名（截取前30字）
+    const projectName = input.length > 30 ? input.slice(0, 30) + '…' : input;
+    fetch(`/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: projectName})
+    }).catch(() => {});
     // 更新 URL，不刷新页面
     history.replaceState({}, '', `?projectId=${projectId}&sessionId=${sessionId}`);
     showStep('s2');

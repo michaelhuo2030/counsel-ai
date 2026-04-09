@@ -45,7 +45,7 @@ const server = createServer(async (req, res) => {
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+      "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     });
     res.end();
@@ -60,9 +60,13 @@ const server = createServer(async (req, res) => {
       return json(res, PERSONAS.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, tagline: p.tagline })));
     }
 
-    // /api/projects
+    // /api/projects or /api/projects/:pid
     if (path === "/api/projects" || path === "/api/projects/") {
       return handleProjects(req, res);
+    }
+    const projectMatch = path.match(/^\/api\/projects\/([^/]+)$/);
+    if (projectMatch) {
+      return handleProjects(req, res, projectMatch[1]);
     }
 
     // /api/projects/:pid/sessions[/:sid][/steps/:step]

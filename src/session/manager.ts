@@ -51,6 +51,13 @@ export async function listProjects(): Promise<Project[]> {
   return projects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+export async function updateProjectName(projectId: string, name: string): Promise<void> {
+  const dir = projectDir(projectId);
+  const metaPath = join(dir, "meta.json");
+  const meta = await readProjectMeta(projectId) ?? { createdAt: new Date().toISOString() };
+  await writeFile(metaPath, JSON.stringify({ ...meta, name }, null, 2));
+}
+
 export async function createProject(name: string): Promise<Project> {
   const projectId = slugify(name);
   const dir = projectDir(projectId);
