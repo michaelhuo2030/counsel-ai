@@ -1,0 +1,17 @@
+{
+  "name": "counsel-ai",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "spike": "npx tsx",
+    "dev": "npx tsx src/server.ts"
+  },
+  "dependencies": {
+    "@codeany/open-agent-sdk": "file:../open-agent-sdk-typescript"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.4.0",
+    "tsx": "^4.7.0"
+  }
+}

@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>参谋 · Counsel AI</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-apple-system,'PingFang SC',sans-serif;color:#f0f0f0}
+:root{--muted:#4a4a4a;--bg:#000}
+
+/* ══ LAYOUT ═══════════════════════════════ */
+#main{display:flex;width:100%;height:100%}
+#scene-pane{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 42%,rgba(255,255,255,.025) 0%,#000 65%)}
+#scene-pane::after{content:'';position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,rgba(255,255,255,.06) 1px,transparent 1px);background-size:40px 40px;opacity:.4}
+
+#text-pane{width:320px;flex-shrink:0;border-left:1px solid rgba(255,255,255,.1);background:rgba(6,6,6,.97);backdrop-filter:blur(16px);display:flex;flex-direction:column;overflow:hidden}
+
+/* ── RING LAYOUT ─────────────────────────── */
+#ring-scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ring-wrap{position:relative;width:540px;height:540px}
+.orb{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(255,255,255,.22)}
+.orb-1{width:424px;height:424px}
+.orb-2{width:480px;height:480px;border-color:rgba(255,255,255,.08)}
+.orb-3{width:368px;height:368px;border-color:rgba(255,255,255,.06)}
+.ring-center-glow{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.06) 0%,transparent 70%)}
+.ring-host{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:20}
+.ring-host-av{width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(14,14,14,.95);display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 28px rgba(255,255,255,.1),0 0 60px rgba(255,255,255,.04);transition:all .3s}
+.ring-host-label{font-size:9px;color:rgba(255,255,255,.45);letter-spacing:2px}
+.rn{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px;z-index:15;transform:translate(-50%,-50%);transition:transform .25s}
+.rn-av{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(10,10,10,.95);display:flex;align-items:center;justify-content:center;font-size:18px;position:relative;transition:all .3s;backdrop-filter:blur(4px)}
+.rn-label{font-size:7.5px;color:rgba(255,255,255,.2);white-space:nowrap;transition:color .3s;text-align:center}
+.rn.dim .rn-av{opacity:.15}
+.rn.active .rn-av{border-color:rgba(255,255,255,.38);box-shadow:0 0 12px rgba(255,255,255,.14)}
+.rn.active .rn-label{color:rgba(255,255,255,.55)}
+@keyframes wSpeak{0%,100%{box-shadow:0 0 18px rgba(255,255,255,.5),0 0 40px rgba(255,255,255,.15)}50%{box-shadow:0 0 32px rgba(255,255,255,.9),0 0 70px rgba(255,255,255,.28)}}
+@keyframes ripple{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.8);opacity:0}}
+.rn.speaking .rn-av{border-color:#fff;animation:wSpeak 1.6s ease-in-out infinite}
+.rn.speaking .rn-av::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:1px solid rgba(255,255,255,.3);animation:ripple 1.6s ease-out infinite}
+.rn.speaking .rn-label{color:#fff}
+.rn.done .rn-av{border-color:rgba(255,255,255,.25);opacity:.6}
+.rn.done .rn-label{color:rgba(255,255,255,.35)}
+.rn.waiting .rn-av{opacity:.1}
+
+/* ══ TEXT PANE STRUCTURE ════════════════════ */
+#pane-header{padding:10px 13px 8px;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0}
+.pane-brand{font-size:11px;color:rgba(255,255,255,.5);letter-spacing:3px;text-transform:uppercase;margin-bottom:6px}
+.pstrip{display:flex;align-items:center;gap:2px}
+.pnode{display:flex;align-items:center;gap:2px;font-size:7.5px;color:rgba(255,255,255,.18);cursor:pointer;white-space:nowrap;transition:color .2s}
+.pnode.done{color:rgba(255,255,255,.45)}
+.pnode.now{color:#fff}
+.pdot{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.1);flex-shrink:0}
+.pnode.done .pdot{background:rgba(255,255,255,.6)}
+.pnode.now .pdot{background:#fff;box-shadow:0 0 5px rgba(255,255,255,.5)}
+.pline{flex:1;height:1px;background:rgba(255,255,255,.06);min-width:3px}
+
+#mode-bar{display:flex;align-items:center;justify-content:space-between;padding:5px 13px;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0;min-height:28px}
+#mode-label{font-size:8.5px;color:rgba(255,255,255,.35);letter-spacing:.5px}
+
+.panel-view{flex:1;overflow-y:auto;padding:12px}
+.panel-view::-webkit-scrollbar{width:2px}
+.panel-view::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15)}
+
+#pane-footer{padding:9px 12px;border-top:1px solid rgba(255,255,255,.07);flex-shrink:0;display:flex;gap:6px;align-items:center}
+
+/* ══ STEP CONTENT ═══════════════════════════ */
+.step-content{display:none}
+.sh{display:flex;align-items:center;gap:7px;margin-bottom:11px}
+.snum{width:19px;height:19px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:8.5px;color:rgba(255,255,255,.7);flex-shrink:0}
+.stitle{font-size:12px;font-weight:600;color:#fff}
+.ssub{font-size:9.5px;color:var(--muted);margin-top:1px}
+
+.ginput{width:100%;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:9px 11px;color:#f0f0f0;font-size:12px;line-height:1.6;resize:none;outline:none;font-family:inherit;transition:border-color .2s}
+.ginput:focus{border-color:rgba(255,255,255,.28)}
+.ginput-sm{height:32px;padding:5px 10px;resize:none}
+
+.btn{padding:6px 12px;border-radius:5px;border:none;cursor:pointer;font-size:11px;font-weight:500;transition:all .15s;font-family:inherit}
+.btn-w{background:#fff;color:#000}
+.btn-w:hover{background:#e8e8e8}
+.btn-w:disabled{background:rgba(255,255,255,.2);color:rgba(0,0,0,.4);cursor:not-allowed}
+.btn-o{background:transparent;border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.7)}
+.btn-o:hover{border-color:rgba(255,255,255,.45);color:#fff}
+.btn-g{background:transparent;border:1px solid rgba(255,255,255,.1);color:var(--muted)}
+.btn-g:hover{border-color:rgba(255,255,255,.22);color:rgba(255,255,255,.7)}
+
+/* ── Chat bubbles ── */
+.cmsg{display:flex;gap:7px;margin-bottom:8px;align-items:flex-start}
+.cmsg.u{flex-direction:row-reverse}
+.cbub{padding:7px 10px;border-radius:7px;font-size:11px;line-height:1.55;max-width:86%}
+.cbub.f{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.65)}
+.cbub.u{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);color:rgba(255,255,255,.65)}
+.cav{width:24px;height:24px;border-radius:50%;border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;background:#0a0a0a}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.cur::after{content:'▋';animation:blink .85s infinite;color:#fff}
+
+/* ── S2 锁定建议 ── */
+.lock-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:10px 11px;margin:9px 0}
+.lock-box-t{font-size:8px;color:rgba(255,255,255,.4);letter-spacing:2px;margin-bottom:7px;text-transform:uppercase}
+.lock-item{font-size:10.5px;color:rgba(255,255,255,.5);line-height:1.6;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.lock-item:last-child{border-bottom:none}
+
+/* ── S3 facts ── */
+.s3-status{font-size:8.5px;color:rgba(255,255,255,.3);letter-spacing:1px;margin-bottom:10px}
+.persona-q-block{padding:11px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.12);border-radius:8px;margin-bottom:8px}
+.persona-q-hdr{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.persona-q-av{width:32px;height:32px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 12px rgba(255,255,255,.15);flex-shrink:0}
+.persona-q-name{font-size:11px;font-weight:600;color:#fff}
+.persona-q-badge{font-size:8px;color:rgba(255,255,255,.3);letter-spacing:.5px}
+.persona-q-text{font-size:11px;color:rgba(255,255,255,.6);line-height:1.7;white-space:pre-wrap}
+
+/* ── Markdown rendered output ── */
+.md-body{font-size:11px;color:rgba(255,255,255,.6);line-height:1.75}
+.md-body p{margin-bottom:6px}
+.md-body p:last-child{margin-bottom:0}
+.md-body h1,.md-body h2,.md-body h3{font-weight:600;color:rgba(255,255,255,.82);margin:10px 0 4px}
+.md-body h1{font-size:13px}
+.md-body h2{font-size:12px}
+.md-body h3{font-size:11.5px}
+.md-body ul,.md-body ol{padding-left:14px;margin-bottom:6px}
+.md-body li{margin-bottom:3px}
+.md-body strong{color:rgba(255,255,255,.88);font-weight:600}
+.md-body em{color:rgba(255,255,255,.55);font-style:italic}
+.md-body blockquote{padding:6px 10px;border-left:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.03);border-radius:0 4px 4px 0;margin:6px 0;color:rgba(255,255,255,.45);font-style:italic}
+.md-body code{font-family:monospace;font-size:10px;background:rgba(255,255,255,.07);padding:1px 4px;border-radius:3px;color:rgba(255,255,255,.7)}
+.md-body pre{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:8px 10px;overflow-x:auto;margin-bottom:6px}
+.md-body pre code{background:none;padding:0;font-size:10px}
+.persona-q-loading{font-size:10px;color:rgba(255,255,255,.3);font-style:italic}
+.s3-answer-area{margin-top:12px;border-top:1px solid rgba(255,255,255,.07);padding-top:12px}
+.s3-answer-label{font-size:8.5px;color:rgba(255,255,255,.35);letter-spacing:1.5px;margin-bottom:6px;text-transform:uppercase}
+
+/* ── Loading states ── */
+.loading-dot{display:inline-block;width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.4);margin:0 2px;animation:dotPulse 1.4s infinite}
+.loading-dot:nth-child(2){animation-delay:.2s}
+.loading-dot:nth-child(3){animation-delay:.4s}
+@keyframes dotPulse{0%,80%,100%{transform:scale(.8);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+.error-msg{font-size:10px;color:rgba(255,80,80,.7);padding:8px 10px;background:rgba(255,0,0,.05);border:1px solid rgba(255,0,0,.1);border-radius:5px;margin:6px 0}
+</style>
+</head>
+<body>
+
+<div id="main">
+  <!-- LEFT: SCENE PANE -->
+  <div id="scene-pane">
+    <div id="ring-scene">
+      <div class="ring-wrap" id="rw">
+        <div class="orb orb-3"></div>
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="ring-center-glow"></div>
+        <div class="ring-host" id="rh">
+          <div class="ring-host-av" id="rh-av">🎙️</div>
+          <div class="ring-host-label">主持人</div>
+        </div>
+        <!-- 幕僚节点由 JS 动态生成 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: TEXT PANE -->
+  <div id="text-pane">
+    <div id="pane-header">
+      <div class="pane-brand">参谋</div>
+      <div class="pstrip" id="pstrip"></div>
+    </div>
+    <div id="mode-bar">
+      <span id="mode-label">加载中…</span>
+    </div>
+
+    <div id="view-step" class="panel-view">
+
+      <!-- S1: 输入困境 -->
+      <div class="step-content" id="s1">
+        <div class="sh">
+          <div class="snum">1</div>
+          <div><div class="stitle">说出你的困境</div><div class="ssub">越真实越好，不用完美</div></div>
+        </div>
+        <textarea class="ginput" id="s1-input" rows="10" placeholder="描述你现在面临的困境、困惑或者难以决策的问题。可以包括背景、已知条件、你的顾虑…"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+          <span style="font-size:9.5px;color:var(--muted)" id="s1-count">0字</span>
+          <button class="btn btn-w" id="s1-submit" onclick="submitS1()">提交，开始分析 →</button>
+        </div>
+        <div id="s1-error"></div>
+      </div>
+
+      <!-- S2: 主持人对话 -->
+      <div class="step-content" id="s2">
+        <div class="sh">
+          <div class="snum">2</div>
+          <div><div class="stitle">主持人定义问题</div><div class="ssub">问题清晰，幕僚才能击中要害</div></div>
+        </div>
+        <div id="s2-chat"></div>
+        <div id="s2-input-area" style="display:none">
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <textarea class="ginput ginput-sm" id="s2-input" placeholder="回复主持人…" rows="1" style="flex:1;height:auto;min-height:32px" onkeydown="s2KeyDown(event)"></textarea>
+            <button class="btn btn-w" onclick="sendS2()">发送</button>
+          </div>
+        </div>
+        <div id="s2-lock-area" style="display:none;margin-top:10px">
+          <div class="lock-box" id="s2-lock-preview">
+            <div class="lock-box-t">✦ 锁定问题框架</div>
+            <div id="s2-lock-items"></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:6px">
+            <button class="btn btn-g" onclick="continueChat()">继续对话</button>
+            <button class="btn btn-w" onclick="lockS2()">锁定，开始挖事实 →</button>
+          </div>
+        </div>
+        <div id="s2-error"></div>
+      </div>
+
+      <!-- S3: 挖事实 -->
+      <div class="step-content" id="s3">
+        <div class="sh">
+          <div class="snum">3</div>
+          <div><div class="stitle">幕僚在问你</div><div class="ssub" id="s3-sub">正在生成问题…</div></div>
+        </div>
+        <div id="s3-questions"></div>
+        <div id="s3-answer-section" style="display:none" class="s3-answer-area">
+          <div class="s3-answer-label">统一回答（幕僚们都能看到）</div>
+          <textarea class="ginput" id="s3-answer" rows="5" placeholder="针对上面这些问题，尽可能详细地回答。你可以逐一回答，也可以整体描述。幕僚们会从各自的视角提炼关键信息。"></textarea>
+          <div style="display:flex;justify-content:flex-end;margin-top:8px">
+            <button class="btn btn-w" id="s3-submit" onclick="submitS3()">提交回答，进入发言 →</button>
+          </div>
+        </div>
+        <div id="s3-error"></div>
+      </div>
+
+    </div><!-- /view-step -->
+
+    <div id="pane-footer">
+      <div style="flex:1;display:flex;gap:5px">
+        <button class="btn btn-g" style="flex:1" id="btn-prev" onclick="prevStep()">← 上一步</button>
+        <button class="btn btn-w" style="flex:1" id="btn-next" style="display:none">下一步 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── URL PARAMS ──────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+let projectId = params.get('projectId');
+let sessionId = params.get('sessionId');
+
+const STEPS = [
+  {id:'s1', label:'输入'},
+  {id:'s2', label:'定义'},
+  {id:'s3', label:'挖事实'},
+];
+
+// 幕僚列表：从后端动态加载
+let PERSONAS = [];
+
+async function loadPersonas() {
+  const res = await fetch('/api/personas');
+  PERSONAS = await res.json();
+  buildRingNodes();
+}
+
+function buildRingNodes() {
+  const rw = document.getElementById('rw');
+  // 移除旧节点（保留 orb 和 host）
+  rw.querySelectorAll('.rn').forEach(n => n.remove());
+
+  const r = 210, cx = 270, cy = 270;
+  PERSONAS.forEach((p, i) => {
+    const rad = i * (360 / PERSONAS.length) * Math.PI / 180;
+    const x = cx + r * Math.sin(rad);
+    const y = cy - r * Math.cos(rad);
+    const div = document.createElement('div');
+    div.className = 'rn dim';
+    div.id = 'rn-' + i;
+    div.style.left = x + 'px';
+    div.style.top = y + 'px';
+    div.innerHTML = `<div class="rn-av">${p.emoji}</div><div class="rn-label">${p.name}</div>`;
+    rw.appendChild(div);
+  });
+}
+
+let curStep = 's1';
+// s2 state
+let s2Messages = []; // {role: 'facilitator'|'user', text: ''}
+let s2Streaming = false;
+let s2LockContent = '';
+// s3 state
+let s3Questions = {}; // {personaId: text}
+let s3Done = false;
+
+// ── STRIP ───────────────────────────────────────────────
+function buildStrip() {
+  const el = document.getElementById('pstrip');
+  const idx = STEPS.findIndex(s => s.id === curStep);
+  el.innerHTML = STEPS.map((s, i) => {
+    const cls = i < idx ? 'pnode done' : i === idx ? 'pnode now' : 'pnode';
+    return `<span class="${cls}"><div class="pdot"></div>${s.label}</span>${i < STEPS.length - 1 ? '<div class="pline"></div>' : ''}`;
+  }).join('');
+}
+
+function showStep(id) {
+  document.querySelectorAll('.step-content').forEach(e => e.style.display = 'none');
+  const el = document.getElementById(id);
+  if (el) el.style.display = 'block';
+  curStep = id;
+  buildStrip();
+  const idx = STEPS.findIndex(s => s.id === id);
+  document.getElementById('mode-label').textContent = '第' + (idx + 1) + '步：' + STEPS[idx].label;
+  document.getElementById('btn-prev').style.opacity = idx === 0 ? '.3' : '1';
+  updateRingForStep(id);
+}
+
+function prevStep() {
+  const i = STEPS.findIndex(s => s.id === curStep);
+  if (i > 0) showStep(STEPS[i - 1].id);
+}
+
+// ── RING STATES ─────────────────────────────────────────
+function setRingAll(state) {
+  for (let i = 0; i < 12; i++) {
+    const rn = document.getElementById('rn-' + i);
+    if (rn) rn.className = 'rn ' + state;
+  }
+}
+
+function setRingOne(idx, state) {
+  const rn = document.getElementById('rn-' + idx);
+  if (rn) rn.className = 'rn ' + state;
+}
+
+function setHostState(state) {
+  const av = document.getElementById('rh-av');
+  if (!av) return;
+  if (state === 'speaking') {
+    av.style.boxShadow = '0 0 36px rgba(255,255,255,.5),0 0 70px rgba(255,255,255,.2)';
+    av.style.borderColor = 'rgba(255,255,255,.8)';
+    av.style.animation = 'wSpeak 1.6s ease-in-out infinite';
+  } else if (state === 'active') {
+    av.style.boxShadow = '0 0 22px rgba(255,255,255,.14)';
+    av.style.borderColor = 'rgba(255,255,255,.4)';
+    av.style.animation = '';
+  } else {
+    av.style.boxShadow = '0 0 20px rgba(255,255,255,.07)';
+    av.style.borderColor = 'rgba(255,255,255,.2)';
+    av.style.animation = '';
+  }
+}
+
+function updateRingForStep(step) {
+  if (step === 's1') {
+    setHostState('dim');
+    setRingAll('dim');
+  } else if (step === 's2') {
+    setHostState('speaking');
+    setRingAll('active');
+  } else if (step === 's3') {
+    setHostState('active');
+    setRingAll('dim');
+  }
+}
+
+// ── S1: 输入困境 ────────────────────────────────────────
+document.getElementById('s1-input').addEventListener('input', function() {
+  document.getElementById('s1-count').textContent = this.value.length + '字';
+});
+
+async function submitS1() {
+  const input = document.getElementById('s1-input').value.trim();
+  if (!input) {
+    showError('s1-error', '请先写下你的困境');
+    return;
+  }
+  const btn = document.getElementById('s1-submit');
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+
+  try {
+    // 创建新 session，写入 raw input
+    const resp = await fetch(`/api/projects/${projectId}/sessions`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({input})
+    });
+    const session = await resp.json();
+    sessionId = session.id;
+    // 更新 URL，不刷新页面
+    history.replaceState({}, '', `?projectId=${projectId}&sessionId=${sessionId}`);
+    showStep('s2');
+    initS2();
+  } catch(e) {
+    showError('s1-error', '提交失败：' + e.message);
+    btn.disabled = false;
+    btn.textContent = '提交，开始分析 →';
+  }
+}
+
+// ── S2: Facilitator 对话 ────────────────────────────────
+function renderChat() {
+  const chat = document.getElementById('s2-chat');
+  chat.innerHTML = s2Messages.map(m => {
+    if (m.role === 'facilitator') {
+      return `<div class="cmsg"><div class="cav">🎙️</div><div class="cbub f${m.streaming ? ' cur' : ''}">${renderText(m.text, m.streaming)}</div></div>`;
+    } else {
+      return `<div class="cmsg u"><div class="cav" style="background:rgba(255,255,255,.06)">我</div><div class="cbub u">${escHtml(m.text)}</div></div>`;
+    }
+  }).join('');
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addFacilitatorMsg(text, streaming) {
+  // 如果最后一条是 facilitator 且 streaming，就更新它
+  const last = s2Messages[s2Messages.length - 1];
+  if (last && last.role === 'facilitator' && last.streaming) {
+    last.text = text;
+    last.streaming = streaming;
+  } else {
+    s2Messages.push({role: 'facilitator', text, streaming});
+  }
+  renderChat();
+}
+
+async function initS2() {
+  s2Streaming = true;
+  setHostState('speaking');
+  document.getElementById('s2-input-area').style.display = 'none';
+  document.getElementById('s2-lock-area').style.display = 'none';
+
+  let accumulated = '';
+  addFacilitatorMsg('', true);
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/define`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: ''})
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'facilitator_chunk') {
+            accumulated += ev.chunk;
+            addFacilitatorMsg(accumulated, true);
+          } else if (ev.type === 'step_done') {
+            addFacilitatorMsg(accumulated, false);
+            s2Streaming = false;
+            document.getElementById('s2-input-area').style.display = 'block';
+            // 检查是否有锁定建议（多行内容意味着框架已生成）
+            checkS2LockSuggestion(accumulated);
+          } else if (ev.type === 'error') {
+            showError('s2-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) {
+    showError('s2-error', '连接失败：' + e.message);
+  }
+  s2Streaming = false;
+  document.getElementById('s2-input-area').style.display = 'block';
+}
+
+function checkS2LockSuggestion(text) {
+  // 如果主持人回复里有"框架"/"议题"/"锁定"等字样，显示锁定按钮
+  const keywords = ['框架', '锁定', '核心问题', '议题', '总结'];
+  const hasKeyword = keywords.some(k => text.includes(k));
+  if (hasKeyword && s2Messages.filter(m => m.role === 'facilitator').length >= 2) {
+    s2LockContent = text;
+    // 显示锁定区域
+    const lockItems = document.getElementById('s2-lock-items');
+    lockItems.innerHTML = `<div class="lock-item md-body">${md(text)}</div>`;
+    document.getElementById('s2-lock-area').style.display = 'block';
+  }
+}
+
+function continueChat() {
+  document.getElementById('s2-lock-area').style.display = 'none';
+}
+
+async function sendS2() {
+  if (s2Streaming) return;
+  const input = document.getElementById('s2-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  s2Messages.push({role: 'user', text});
+  renderChat();
+
+  s2Streaming = true;
+  setHostState('speaking');
+  document.getElementById('s2-input-area').style.display = 'none';
+
+  let accumulated = '';
+  addFacilitatorMsg('', true);
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/define`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text})
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'facilitator_chunk') {
+            accumulated += ev.chunk;
+            addFacilitatorMsg(accumulated, true);
+          } else if (ev.type === 'step_done') {
+            addFacilitatorMsg(accumulated, false);
+            s2Streaming = false;
+            setHostState('active');
+            document.getElementById('s2-input-area').style.display = 'block';
+            checkS2LockSuggestion(accumulated);
+          } else if (ev.type === 'error') {
+            showError('s2-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) {
+    showError('s2-error', '发送失败：' + e.message);
+  }
+  s2Streaming = false;
+  setHostState('active');
+  document.getElementById('s2-input-area').style.display = 'block';
+}
+
+function s2KeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendS2();
+  }
+}
+
+async function lockS2() {
+  // 取当前对话内容摘要作为锁定内容
+  const facilitatorMsgs = s2Messages.filter(m => m.role === 'facilitator').map(m => m.text).join('\n\n');
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/define`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({lock: true, message: facilitatorMsgs})
+    });
+
+    // 等待SSE结束
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'step_done') {
+            showStep('s3');
+            initS3();
+          }
+        } catch {}
+      }
+    }
+  } catch(e) {
+    showError('s2-error', '锁定失败：' + e.message);
+  }
+}
+
+// ── S3: 挖事实 ──────────────────────────────────────────
+async function initS3() {
+  document.getElementById('s3-sub').textContent = '幕僚们正在思考问题…';
+  document.getElementById('s3-answer-section').style.display = 'none';
+  document.getElementById('s3-questions').innerHTML = '';
+  s3Questions = {};
+
+  // 初始化所有幕僚为 loading 状态
+  const qContainer = document.getElementById('s3-questions');
+  PERSONAS.forEach((p, i) => {
+    const div = document.createElement('div');
+    div.className = 'persona-q-block';
+    div.id = 's3-p-' + p.id;
+    div.innerHTML = `<div class="persona-q-hdr">
+      <div class="persona-q-av">${p.emoji}</div>
+      <div><div class="persona-q-name">${p.name}</div><div class="persona-q-badge">思考中…</div></div>
+    </div>
+    <div class="persona-q-loading">
+      <span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span>
+    </div>`;
+    qContainer.appendChild(div);
+    setRingOne(i, 'waiting');
+  });
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/facts`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({})
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let personaTexts = {}; // streaming accumulator
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'persona_start') {
+            const idx = PERSONAS.findIndex(p => p.name === ev.name || p.id === ev.name);
+            if (idx >= 0) setRingOne(idx, 'speaking');
+            personaTexts[ev.name] = '';
+          } else if (ev.type === 'persona_chunk') {
+            if (!personaTexts[ev.name]) personaTexts[ev.name] = '';
+            personaTexts[ev.name] += ev.chunk;
+            updatePersonaBlock(ev.name, personaTexts[ev.name], true);
+          } else if (ev.type === 'persona_done') {
+            const idx = PERSONAS.findIndex(p => p.name === ev.name || p.id === ev.name);
+            if (idx >= 0) setRingOne(idx, 'done');
+            updatePersonaBlock(ev.name, personaTexts[ev.name] || '', false);
+            s3Questions[ev.name] = personaTexts[ev.name] || '';
+          } else if (ev.type === 'step_done') {
+            document.getElementById('s3-sub').textContent = '问题已生成，请作答';
+            setRingAll('done');
+            // 显示答案区
+            document.getElementById('s3-answer-section').style.display = 'block';
+            document.getElementById('s3-questions').scrollIntoView({behavior:'smooth'});
+          } else if (ev.type === 'error') {
+            showError('s3-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) {
+    showError('s3-error', '生成失败：' + e.message);
+  }
+}
+
+function updatePersonaBlock(nameOrId, text, streaming) {
+  // 通过 name 或 id 找到 persona
+  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
+  if (!p) return;
+  const block = document.getElementById('s3-p-' + p.id);
+  if (!block) return;
+  block.innerHTML = `<div class="persona-q-hdr">
+    <div class="persona-q-av">${p.emoji}</div>
+    <div>
+      <div class="persona-q-name">${p.name}</div>
+      <div class="persona-q-badge">${streaming ? '发言中…' : '问题已提交'}</div>
+    </div>
+  </div>
+  <div class="${streaming ? 'cur' : ''}">${renderText(text, streaming)}</div>`;
+}
+
+async function submitS3() {
+  const answer = document.getElementById('s3-answer').value.trim();
+  if (!answer) {
+    showError('s3-error', '请先填写你的回答');
+    return;
+  }
+  const btn = document.getElementById('s3-submit');
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/facts`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({answers: answer})
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'step_done') {
+            // Step 3 完成，跳转到 Step 4（未实现时提示）
+            alert('Step 3 完成！Step 4（并行发言）即将上线。');
+          } else if (ev.type === 'error') {
+            showError('s3-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) {
+    showError('s3-error', '提交失败：' + e.message);
+    btn.disabled = false;
+    btn.textContent = '提交回答，进入发言 →';
+  }
+}
+
+// ── HELPERS ─────────────────────────────────────────────
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function md(text) {
+  if (!text) return '';
+  return marked.parse(text);
+}
+
+// streaming 时用 escHtml（避免 markdown 残缺标签闪烁），完成后用 md
+function renderText(text, streaming) {
+  if (streaming) {
+    return `<span style="white-space:pre-wrap">${escHtml(text)}</span>`;
+  }
+  return `<div class="md-body">${md(text)}</div>`;
+}
+
+function showError(elId, msg) {
+  const el = document.getElementById(elId);
+  if (el) el.innerHTML = `<div class="error-msg">${escHtml(msg)}</div>`;
+}
+
+// ── INIT ─────────────────────────────────────────────────
+if (!projectId) {
+  location.href = '/';
+} else {
+  loadPersonas().then(() => {
+    if (!sessionId) {
+      showStep('s1');
+    } else {
+      fetch(`/api/projects/${projectId}/sessions/${sessionId}`)
+        .then(r => r.json())
+        .then(session => {
+          const step = session.currentStep || 0;
+          if (step <= 0) {
+            showStep('s1');
+          } else if (step === 1) {
+            showStep('s2');
+            initS2();
+          } else if (step === 2) {
+            showStep('s3');
+            initS3();
+          } else if (step >= 3) {
+            showStep('s3');
+            document.getElementById('s3-sub').textContent = '事实问题已完成';
+          } else {
+            showStep('s1');
+          }
+        })
+        .catch(() => showStep('s1'));
+    }
+  });
+}
+</script>
+</body>
+</html>
