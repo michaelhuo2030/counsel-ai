@@ -19,11 +19,17 @@ import { readFile } from "fs/promises";
 import { join, extname } from "path";
 import { existsSync } from "fs";
 
+// SDK uses CODEANY_API_KEY; fall back to ANTHROPIC_API_KEY if not set
+if (!process.env.CODEANY_API_KEY && process.env.ANTHROPIC_API_KEY) {
+  process.env.CODEANY_API_KEY = process.env.ANTHROPIC_API_KEY;
+}
+
 import { handleProjects } from "./routes/projects.js";
 import { handleSessions } from "./routes/sessions.js";
-import { handleStep } from "./routes/steps.js";
+import { handleStep, stepComplete } from "./routes/steps.js";
 import { PERSONAS } from "./personas/index.js";
 import { json, err } from "./utils/http.js";
+import { readStepFile } from "./session/manager.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
 const PUBLIC_DIR = join(process.cwd(), "public");
@@ -60,6 +66,24 @@ const server = createServer(async (req, res) => {
       return json(res, PERSONAS.map(p => ({ id: p.id, name: p.name, emoji: p.emoji, tagline: p.tagline })));
     }
 
+    // GET /api/projects/:pid/sessions/:sid/files/:filename
+    const fileMatch = path.match(/^\/api\/projects\/([^/]+)\/sessions\/([^/]+)\/files\/([^/]+)$/);
+    if (fileMatch && req.method === "GET") {
+      const [, projectId, sessionId, filename] = fileMatch;
+      const content = await readStepFile(projectId, sessionId, filename);
+      if (content === null) return err(res, 404, "File not found");
+      return json(res, { content });
+    }
+
+    // GET /api/projects/:pid/user-wiki
+    const wikiMatch = path.match(/^\/api\/projects\/([^/]+)\/user-wiki$/);
+    if (wikiMatch && req.method === "GET") {
+      const [, projectId] = wikiMatch;
+      const { readUserWiki } = await import("./session/manager.js");
+      const content = await readUserWiki(projectId);
+      return json(res, { content: content ?? "" });
+    }
+
     // /api/projects or /api/projects/:pid
     if (path === "/api/projects" || path === "/api/projects/") {
       return handleProjects(req, res);
@@ -75,6 +99,11 @@ const server = createServer(async (req, res) => {
     );
     if (sessionMatch) {
       const [, projectId, sessionId, step] = sessionMatch;
+
+      // /complete 走普通 JSON，不走 SSE
+      if (step === "complete") {
+        return stepComplete(req, res, projectId, sessionId);
+      }
       if (step) {
         return handleStep(req, res, projectId, sessionId!, step);
       }

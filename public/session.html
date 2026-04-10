@@ -154,6 +154,47 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-ap
 .speech-hdr-name{font-size:12px;font-weight:600;color:#fff}
 .speech-hdr-meta{font-size:8.5px;color:rgba(255,255,255,.35);margin-top:2px}
 .speech-body{font-size:11px;color:rgba(255,255,255,.6);line-height:1.75}
+
+/* ── S5 维度卡片 ── */
+.dcard{padding:10px 11px;border:1px solid rgba(255,255,255,.1);border-radius:7px;margin-bottom:7px;cursor:pointer;transition:all .2s;display:flex;align-items:flex-start;gap:9px}
+.dcard:hover{border-color:rgba(255,255,255,.28)}
+.dcard.sel{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.04)}
+.dcard-check{width:14px;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.25);flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:9px;transition:all .2s}
+.dcard.sel .dcard-check{background:#fff;border-color:#fff;color:#000}
+.dcard-body{flex:1}
+.dcard-title{font-size:11px;font-weight:600;color:rgba(255,255,255,.8);margin-bottom:3px}
+.dcard-desc{font-size:10px;color:rgba(255,255,255,.4);line-height:1.55}
+
+/* ── S6 辩论 ── */
+.dbmsg{padding:8px 10px;border-radius:6px;margin-bottom:6px;border:1px solid rgba(255,255,255,.07)}
+.dbmsg-hdr{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.dbmsg-av{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.dbmsg-name{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.5px}
+.dbmsg-text{font-size:10.5px;color:rgba(255,255,255,.55);line-height:1.6}
+.dbmsg.streaming .dbmsg-text::after{content:'▋';animation:blink .85s infinite;color:#fff}
+.db-facilitator{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.02)}
+.db-facilitator .dbmsg-name{color:rgba(255,255,255,.7)}
+.db-facilitator .dbmsg-text{color:rgba(255,255,255,.65)}
+.db-dim-header{padding:8px 10px 4px;font-size:9px;color:rgba(255,255,255,.5);letter-spacing:1.5px;text-transform:uppercase;border-top:1px solid rgba(255,255,255,.07);margin-top:8px}
+.db-dim-wrap{display:none}
+.db-dim-wrap.active{display:block}
+
+/* ── S7 汇总 ── */
+.scard{padding:10px 11px;border:1px solid rgba(255,255,255,.1);border-radius:7px;margin-bottom:8px;cursor:pointer;transition:border-color .2s}
+.scard:hover{border-color:rgba(255,255,255,.25)}
+.scard-label{font-size:8px;color:rgba(255,255,255,.35);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px}
+.scard-text{font-size:10.5px;color:rgba(255,255,255,.55);line-height:1.6;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ── S8 行动清单 ── */
+.aitem{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:6px;margin-bottom:6px;cursor:pointer;transition:all .2s}
+.aitem:hover{border-color:rgba(255,255,255,.18)}
+.aitem.checked{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.03)}
+.aitem-check{width:15px;height:15px;border-radius:50%;border:1px solid rgba(255,255,255,.25);flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:9px;transition:all .2s}
+.aitem.checked .aitem-check{background:#fff;border-color:#fff;color:#000}
+.aitem-body{flex:1}
+.aitem-text{font-size:11px;color:rgba(255,255,255,.7);line-height:1.55;margin-bottom:3px}
+.aitem.checked .aitem-text{color:rgba(255,255,255,.35);text-decoration:line-through}
+.aitem-meta{font-size:8.5px;color:rgba(255,255,255,.3)}
 </style>
 </head>
 <body>
@@ -238,18 +279,110 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-ap
         <div id="s4-error"></div>
       </div>
 
+      <!-- S5: 提炼冲突维度 -->
+      <div class="step-content" id="s5">
+        <div class="sh">
+          <div class="snum">5</div>
+          <div><div class="stitle">选择辩论维度</div><div class="ssub" id="s5-sub">主持人正在提炼冲突…</div></div>
+        </div>
+        <div id="s5-dims"></div>
+        <div id="s5-loading" style="display:none;padding:12px 0;text-align:center">
+          <span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span>
+        </div>
+        <div id="s5-raw" class="md-body" style="margin-bottom:10px"></div>
+        <div id="s5-action" style="display:none">
+          <div style="font-size:9.5px;color:rgba(255,255,255,.35);margin-bottom:8px">选择 1-3 个维度进入辩论</div>
+          <div style="display:flex;justify-content:flex-end">
+            <button class="btn btn-w" onclick="startDebate()">开始辩论 →</button>
+          </div>
+        </div>
+        <div id="s5-error"></div>
+      </div>
+
+      <!-- S6: 辩论 -->
+      <div class="step-content" id="s6">
+        <div class="sh">
+          <div class="snum">6</div>
+          <div><div class="stitle">辩论</div><div class="ssub" id="s6-sub">幕僚们正在交锋…</div></div>
+        </div>
+        <!-- 右上角：维度导航 -->
+        <div id="s6-dim-nav" style="display:none;margin-bottom:10px"></div>
+        <div id="s6-msgs"></div>
+        <div id="s6-next-action" style="display:none;margin-top:10px">
+          <div style="display:flex;justify-content:flex-end">
+            <button class="btn btn-w" onclick="showStep('s7');initS7()">生成汇总洞察 →</button>
+          </div>
+        </div>
+        <div id="s6-error"></div>
+      </div>
+
+      <!-- S7: 汇总洞察 -->
+      <div class="step-content" id="s7">
+        <div class="sh">
+          <div class="snum">7</div>
+          <div><div class="stitle">汇总洞察</div><div class="ssub" id="s7-sub">记录员正在整理…</div></div>
+        </div>
+        <div id="s7-loading" style="display:none;padding:12px 0;text-align:center">
+          <span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span>
+        </div>
+        <div id="s7-content"></div>
+        <div id="s7-error"></div>
+      </div>
+
+      <!-- S8: 摘果子 -->
+      <div class="step-content" id="s8">
+        <div class="sh">
+          <div class="snum">8</div>
+          <div><div class="stitle">摘果子</div><div class="ssub" id="s8-sub">幕僚正在评价你…</div></div>
+        </div>
+        <!-- 幕僚评价区 -->
+        <div id="s8-evals" style="margin-bottom:10px"></div>
+        <!-- 秘书整理的 To-Do + 洞见 -->
+        <div id="s8-raw" class="md-body" style="margin-bottom:10px"></div>
+        <!-- To-Do 勾选列表 -->
+        <div id="s8-items"></div>
+        <!-- 案主心得 -->
+        <div id="s8-reflection-area" style="display:none;margin-bottom:10px">
+          <div style="font-size:8.5px;color:rgba(255,255,255,.35);letter-spacing:1px;margin-bottom:6px;text-transform:uppercase">✦ 你的心得体会</div>
+          <textarea class="ginput" id="s8-reflection" rows="3" placeholder="这次讨论你最大的收获是什么？有什么行动计划？…"></textarea>
+        </div>
+        <!-- 完成按钮 -->
+        <div id="s8-complete-area" style="display:none;margin-top:10px">
+          <button class="btn btn-w" style="width:100%" id="s8-complete-btn" onclick="completeS8()">完成，存档到 User Wiki →</button>
+        </div>
+        <!-- 结束状态 -->
+        <div id="s8-done" style="display:none;padding:16px 0;text-align:center;border-top:1px solid rgba(255,255,255,.07);margin-top:12px">
+          <div style="font-size:11px;color:rgba(255,255,255,.4);margin-bottom:8px">本次参谋结束</div>
+          <div style="font-size:9.5px;color:rgba(255,255,255,.25)">行动清单和心得已归档到 User Wiki</div>
+        </div>
+        <div id="s8-error"></div>
+      </div>
+
       <!-- S3: 挖事实 -->
       <div class="step-content" id="s3">
         <div class="sh">
           <div class="snum">3</div>
           <div><div class="stitle">幕僚在问你</div><div class="ssub" id="s3-sub">正在生成问题…</div></div>
         </div>
-        <div id="s3-questions"></div>
-        <div id="s3-answer-section" style="display:none" class="s3-answer-area">
-          <div class="s3-answer-label">统一回答（幕僚们都能看到）</div>
-          <textarea class="ginput" id="s3-answer" rows="5" placeholder="针对上面这些问题，尽可能详细地回答。你可以逐一回答，也可以整体描述。幕僚们会从各自的视角提炼关键信息。"></textarea>
-          <div style="display:flex;justify-content:flex-end;margin-top:8px">
-            <button class="btn btn-w" id="s3-submit" onclick="submitS3()">提交回答，进入发言 →</button>
+        <!-- 逐一问答区 -->
+        <div id="s3-qa-area">
+          <!-- 历史问答记录 -->
+          <div id="s3-history"></div>
+          <!-- 当前幕僚提问 -->
+          <div id="s3-current-q" style="display:none">
+            <div class="persona-q-block" id="s3-current-block"></div>
+            <div class="s3-answer-area" style="margin-top:10px">
+              <div class="s3-answer-label">你的回答</div>
+              <textarea class="ginput" id="s3-answer" rows="4" placeholder="回答这个问题，或者留空跳过…"></textarea>
+              <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px">
+                <button class="btn btn-g" id="s3-skip" onclick="skipS3()">跳过</button>
+                <button class="btn btn-w" id="s3-next" onclick="answerS3()">回答，下一位 →</button>
+              </div>
+            </div>
+          </div>
+          <!-- 加载中 -->
+          <div id="s3-loading" style="display:none;padding:12px 0;text-align:center">
+            <span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span>
           </div>
         </div>
         <div id="s3-error"></div>
@@ -270,7 +403,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-ap
     <div id="pane-footer">
       <div style="flex:1;display:flex;gap:5px">
         <button class="btn btn-g" style="flex:1" id="btn-prev" onclick="prevStep()">← 上一步</button>
-        <button class="btn btn-w" style="flex:1" id="btn-next" style="display:none">下一步 →</button>
+        <button class="btn btn-w" style="flex:1" id="btn-next" style="display:none" onclick="onNextStep()">下一步 →</button>
       </div>
     </div>
   </div>
@@ -287,6 +420,10 @@ const STEPS = [
   {id:'s2', label:'定义'},
   {id:'s3', label:'挖事实'},
   {id:'s4', label:'发言'},
+  {id:'s5', label:'维度'},
+  {id:'s6', label:'辩论'},
+  {id:'s7', label:'洞察'},
+  {id:'s8', label:'行动'},
 ];
 
 // 幕僚列表：从后端动态加载
@@ -323,9 +460,6 @@ let curStep = 's1';
 let s2Messages = []; // {role: 'facilitator'|'user', text: ''}
 let s2Streaming = false;
 let s2LockContent = '';
-// s3 state
-let s3Questions = {}; // {personaId: text}
-let s3Done = false;
 
 // ── STRIP ───────────────────────────────────────────────
 function buildStrip() {
@@ -343,6 +477,7 @@ function showStep(id) {
   if (el) el.style.display = 'block';
   curStep = id;
   buildStrip();
+  document.getElementById('btn-next').style.display = 'none';
   const idx = STEPS.findIndex(s => s.id === id);
   document.getElementById('mode-label').textContent = '第' + (idx + 1) + '步：' + STEPS[idx].label;
   document.getElementById('btn-prev').style.opacity = idx === 0 ? '.3' : '1';
@@ -351,7 +486,26 @@ function showStep(id) {
 
 function prevStep() {
   const i = STEPS.findIndex(s => s.id === curStep);
-  if (i > 0) showStep(STEPS[i - 1].id);
+  if (i <= 0) return;
+  const prev = STEPS[i - 1].id;
+  showStep(prev);
+  if (prev === 's2') { s2Messages = []; initS2(); }
+  else if (prev === 's3') initS3();
+  else if (prev === 's4') initS4();
+  else if (prev === 's5') initS5();
+  else if (prev === 's6') initS6([]);
+  else if (prev === 's7') initS7();
+  else if (prev === 's8') initS8();
+}
+
+function onNextStep() {
+  if (curStep === 's4') {
+    showStep('s5');
+    initS5();
+  } else if (curStep === 's5') {
+    showStep('s7');
+    initS7();
+  }
 }
 
 // ── RING STATES ─────────────────────────────────────────
@@ -387,17 +541,21 @@ function setHostState(state) {
 
 function updateRingForStep(step) {
   if (step === 's1') {
-    setHostState('dim');
-    setRingAll('dim');
+    setHostState('dim'); setRingAll('dim');
   } else if (step === 's2') {
-    setHostState('speaking');
-    setRingAll('active');
+    setHostState('speaking'); setRingAll('active');
   } else if (step === 's3') {
-    setHostState('active');
-    setRingAll('dim');
+    setHostState('active'); setRingAll('dim');
   } else if (step === 's4') {
-    setHostState('active');
-    setRingAll('waiting');
+    setHostState('active'); setRingAll('waiting');
+  } else if (step === 's5') {
+    setHostState('speaking'); setRingAll('done');
+  } else if (step === 's6') {
+    setHostState('active'); setRingAll('active');
+  } else if (step === 's7') {
+    setHostState('speaking'); setRingAll('dim');
+  } else if (step === 's8') {
+    setHostState('done'); setRingAll('dim');
   }
 }
 
@@ -469,6 +627,30 @@ function addFacilitatorMsg(text, streaming) {
 }
 
 async function initS2() {
+  // 先检查是否有已锁定的对话缓存
+  if (sessionId) {
+    try {
+      const r = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/files/01-defined.md`);
+      if (r.ok) {
+        const { content } = await r.json();
+        // 解析 [FACILITATOR] / [USER] 块还原对话
+        const blocks = content.split(/\n\n(?=\[(?:FACILITATOR|USER)\]\n)/);
+        s2Messages = blocks.map(block => {
+          const m = block.match(/^\[(FACILITATOR|USER)\]\n([\s\S]*)$/);
+          if (!m) return null;
+          return { role: m[1] === 'FACILITATOR' ? 'facilitator' : 'user', text: m[2].trim(), streaming: false };
+        }).filter(Boolean);
+        if (s2Messages.length > 0) {
+          renderChat();
+          document.getElementById('s2-input-area').style.display = 'none';
+          document.getElementById('s2-lock-area').style.display = 'none';
+          setHostState('active');
+          return;
+        }
+      }
+    } catch {}
+  }
+
   s2Streaming = true;
   setHostState('speaking');
   document.getElementById('s2-input-area').style.display = 'none';
@@ -606,14 +788,18 @@ function s2KeyDown(e) {
 }
 
 async function lockS2() {
-  // 取当前对话内容摘要作为锁定内容
+  // 存完整对话（带角色标识），供回显使用
+  const fullConversation = s2Messages
+    .map(m => `[${m.role === 'facilitator' ? 'FACILITATOR' : 'USER'}]\n${m.text}`)
+    .join('\n\n');
+  // 锁定内容取最后一条主持人消息（传给后端用于后续步骤的 context）
   const facilitatorMsgs = s2Messages.filter(m => m.role === 'facilitator').map(m => m.text).join('\n\n');
 
   try {
     const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/define`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({lock: true, message: facilitatorMsgs})
+      body: JSON.stringify({lock: true, message: facilitatorMsgs, conversation: fullConversation})
     });
 
     // 等待SSE结束
@@ -642,142 +828,221 @@ async function lockS2() {
   }
 }
 
-// ── S3: 挖事实 ──────────────────────────────────────────
-async function initS3() {
-  document.getElementById('s3-sub').textContent = '幕僚们正在思考问题…';
-  document.getElementById('s3-answer-section').style.display = 'none';
-  document.getElementById('s3-questions').innerHTML = '';
-  s3Questions = {};
+// ── S3: 挖事实（逐一问答）──────────────────────────────
+let s3CurrentIndex = 0;
+let s3QAHistory = []; // [{persona, question, answer}]
+let s3CurrentQuestion = '';
+let s3CurrentPersona = null;
+let s3CurrentAbort = null; // {skipped: bool}，用于中断当前流
 
-  // 初始化所有幕僚为 loading 状态
-  const qContainer = document.getElementById('s3-questions');
-  PERSONAS.forEach((p, i) => {
-    const div = document.createElement('div');
-    div.className = 'persona-q-block';
-    div.id = 's3-p-' + p.id;
-    div.innerHTML = `<div class="persona-q-hdr">
-      <div class="persona-q-av">${p.emoji}</div>
-      <div><div class="persona-q-name">${p.name}</div><div class="persona-q-badge">思考中…</div></div>
-    </div>
-    <div class="persona-q-loading">
-      <span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span>
-    </div>`;
-    qContainer.appendChild(div);
-    setRingOne(i, 'waiting');
-  });
+async function initS3() {
+  s3CurrentIndex = 0;
+  s3QAHistory = [];
+  s3CurrentQuestion = '';
+  s3CurrentPersona = null;
+  document.getElementById('s3-history').innerHTML = '';
+  document.getElementById('s3-current-q').style.display = 'none';
+  document.getElementById('s3-loading').style.display = 'none';
+  document.getElementById('s3-sub').textContent = '幕僚们正在思考问题…';
+  setRingAll('waiting');
+  await askNextPersona();
+}
+
+async function askNextPersona() {
+  // 跳过没有问题的幕僚，找到下一个有问题的
+  if (s3CurrentIndex >= PERSONAS.length) {
+    // 所有幕僚都问完了，提交汇总答案
+    await submitS3Answers();
+    return;
+  }
+
+  const persona = PERSONAS[s3CurrentIndex];
+  s3CurrentPersona = persona;
+  const idx = s3CurrentIndex;
+  s3CurrentQuestion = ''; // 清空，防止跳过时用到上一个幕僚的问题
+
+  document.getElementById('s3-loading').style.display = 'block';
+  document.getElementById('s3-current-q').style.display = 'none';
+  document.getElementById('s3-sub').textContent = `${persona.name} 正在思考…`;
+  setRingOne(idx, 'speaking');
+
+  // 构建历史问答字符串
+  const previousQA = s3QAHistory
+    .filter(qa => qa.answer)
+    .map(qa => `【${qa.persona}】问：${qa.question}\n案主答：${qa.answer}`)
+    .join('\n\n');
+
+  let questionText = '';
+  let skipped = false; // 用户提前跳过时置为 true，忽略后续流事件
 
   try {
     const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/facts`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({})
+      body: JSON.stringify({ personaIndex: idx, previousQA })
     });
+
+    // 把 abort 能力挂到全局，供 skipS3 使用
+    const controller = { skipped: false };
+    s3CurrentAbort = controller;
 
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
-    let personaTexts = {}; // streaming accumulator
 
     while (true) {
       const {done, value} = await reader.read();
       if (done) break;
+      if (controller.skipped) { reader.cancel(); break; }
       buf += decoder.decode(value, {stream: true});
-      const lines = buf.split('\n');
-      buf = lines.pop();
+      const lines = buf.split('\n'); buf = lines.pop();
       for (const line of lines) {
         if (!line.startsWith('data: ')) continue;
+        if (controller.skipped) break;
         try {
           const ev = JSON.parse(line.slice(6));
           if (ev.type === 'persona_start') {
-            const idx = PERSONAS.findIndex(p => p.name === ev.name || p.id === ev.name);
-            if (idx >= 0) setRingOne(idx, 'speaking');
-            personaTexts[ev.name] = '';
+            document.getElementById('s3-loading').style.display = 'none';
+            // 显示当前问题区
+            const block = document.getElementById('s3-current-block');
+            block.innerHTML = `<div class="persona-q-hdr">
+              <div class="persona-q-av">${persona.emoji}</div>
+              <div><div class="persona-q-name">${persona.name}</div><div class="persona-q-badge">发问中…</div></div>
+            </div>
+            <div id="s3-q-text" class="persona-q-text cur"></div>`;
+            document.getElementById('s3-current-q').style.display = 'block';
+            document.getElementById('s3-answer').value = '';
           } else if (ev.type === 'persona_chunk') {
-            if (!personaTexts[ev.name]) personaTexts[ev.name] = '';
-            personaTexts[ev.name] += ev.chunk;
-            updatePersonaBlock(ev.name, personaTexts[ev.name], true);
+            questionText += ev.chunk;
+            const el = document.getElementById('s3-q-text');
+            if (el) el.textContent = questionText;
           } else if (ev.type === 'persona_done') {
-            const idx = PERSONAS.findIndex(p => p.name === ev.name || p.id === ev.name);
-            if (idx >= 0) setRingOne(idx, 'done');
-            updatePersonaBlock(ev.name, personaTexts[ev.name] || '', false);
-            s3Questions[ev.name] = personaTexts[ev.name] || '';
+            setRingOne(idx, 'active');
+            const el = document.getElementById('s3-q-text');
+            if (el) {
+              el.className = 'persona-q-text';
+              el.innerHTML = md(questionText);
+            }
+            const block = document.getElementById('s3-current-block');
+            const badge = block.querySelector('.persona-q-badge');
+            if (badge) badge.textContent = '等待你的回答';
+            s3CurrentQuestion = questionText;
+
+            // 如果幕僚明确说无需追问，自动跳过
+            const isSkip = questionText.includes('无需追问') && !questionText.includes('？') && !questionText.includes('?');
+            if (isSkip) {
+              s3CurrentIndex++;
+              setRingOne(idx, 'done');
+              await askNextPersona();
+            } else {
+              document.getElementById('s3-sub').textContent = `${persona.name} 在问你`;
+            }
           } else if (ev.type === 'step_done') {
-            document.getElementById('s3-sub').textContent = '问题已生成，请作答';
-            setRingAll('done');
-            // 显示答案区
-            document.getElementById('s3-answer-section').style.display = 'block';
-            document.getElementById('s3-questions').scrollIntoView({behavior:'smooth'});
-          } else if (ev.type === 'error') {
-            showError('s3-error', ev.message);
+            // 单个幕僚问完
           }
         } catch {}
       }
     }
   } catch(e) {
     showError('s3-error', '生成失败：' + e.message);
+    document.getElementById('s3-loading').style.display = 'none';
   }
 }
 
-function updatePersonaBlock(nameOrId, text, streaming) {
-  // 通过 name 或 id 找到 persona
-  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
-  if (!p) return;
-  const block = document.getElementById('s3-p-' + p.id);
-  if (!block) return;
-  block.innerHTML = `<div class="persona-q-hdr">
-    <div class="persona-q-av">${p.emoji}</div>
-    <div>
-      <div class="persona-q-name">${p.name}</div>
-      <div class="persona-q-badge">${streaming ? '发言中…' : '问题已提交'}</div>
-    </div>
-  </div>
-  <div class="${streaming ? 'cur' : ''}">${renderText(text, streaming)}</div>`;
-}
-
-async function submitS3() {
+async function answerS3() {
   const answer = document.getElementById('s3-answer').value.trim();
-  if (!answer) {
-    showError('s3-error', '请先填写你的回答');
-    return;
-  }
-  const btn = document.getElementById('s3-submit');
-  btn.disabled = true;
-  btn.textContent = '提交中…';
+  if (!answer) { skipS3(); return; }
+  if (s3CurrentAbort) { s3CurrentAbort = null; } // 流已自然结束，清掉引用
+
+  // 记录问答
+  s3QAHistory.push({
+    persona: s3CurrentPersona?.name ?? '',
+    question: s3CurrentQuestion,
+    answer
+  });
+
+  // 加入历史展示
+  appendS3History(s3CurrentPersona, s3CurrentQuestion, answer);
+
+  const idx = s3CurrentIndex;
+  setRingOne(idx, 'done');
+  s3CurrentIndex++;
+  document.getElementById('s3-current-q').style.display = 'none';
+  await askNextPersona();
+}
+
+function skipS3() {
+  // 中断当前流
+  if (s3CurrentAbort) { s3CurrentAbort.skipped = true; s3CurrentAbort = null; }
+  // 跳过，不记录答案
+  s3QAHistory.push({
+    persona: s3CurrentPersona?.name ?? '',
+    question: s3CurrentQuestion,
+    answer: ''
+  });
+  appendS3History(s3CurrentPersona, s3CurrentQuestion, null);
+  const idx = s3CurrentIndex;
+  setRingOne(idx, 'done');
+  s3CurrentIndex++;
+  document.getElementById('s3-current-q').style.display = 'none';
+  askNextPersona();
+}
+
+function appendS3History(persona, question, answer) {
+  if (!question || question.includes('无需追问')) return;
+  const container = document.getElementById('s3-history');
+  const div = document.createElement('div');
+  div.className = 'persona-q-block';
+  div.style.marginBottom = '8px';
+  div.style.opacity = '0.6';
+  div.innerHTML = `<div class="persona-q-hdr">
+    <div class="persona-q-av">${persona?.emoji ?? '🎙️'}</div>
+    <div><div class="persona-q-name">${persona?.name ?? ''}</div><div class="persona-q-badge">${answer ? '已回答' : '已跳过'}</div></div>
+  </div>
+  <div class="md-body" style="margin-bottom:6px">${md(question)}</div>
+  ${answer ? `<div style="font-size:10px;color:rgba(255,255,255,.4);padding:5px 8px;background:rgba(255,255,255,.03);border-radius:4px;border-left:2px solid rgba(255,255,255,.15)">${escHtml(answer)}</div>` : ''}`;
+  container.appendChild(div);
+}
+
+async function submitS3Answers() {
+  document.getElementById('s3-sub').textContent = '提交中…';
+  setRingAll('done');
+
+  // 汇总所有有效回答
+  const answersText = s3QAHistory
+    .filter(qa => qa.answer)
+    .map(qa => `【${qa.persona}】问：${qa.question}\n答：${qa.answer}`)
+    .join('\n\n');
 
   try {
     const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/facts`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({answers: answer})
+      body: JSON.stringify({ answers: answersText || '（案主未提供补充信息）' })
     });
 
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
-
     while (true) {
       const {done, value} = await reader.read();
       if (done) break;
       buf += decoder.decode(value, {stream: true});
-      const lines = buf.split('\n');
-      buf = lines.pop();
+      const lines = buf.split('\n'); buf = lines.pop();
       for (const line of lines) {
         if (!line.startsWith('data: ')) continue;
         try {
           const ev = JSON.parse(line.slice(6));
           if (ev.type === 'step_done') {
+            document.getElementById('s3-sub').textContent = '问答完成';
             showStep('s4');
             initS4();
-          } else if (ev.type === 'error') {
-            showError('s3-error', ev.message);
           }
         } catch {}
       }
     }
   } catch(e) {
     showError('s3-error', '提交失败：' + e.message);
-    btn.disabled = false;
-    btn.textContent = '提交回答，进入发言 →';
   }
 }
 
@@ -843,6 +1108,7 @@ async function initS4() {
           } else if (ev.type === 'step_done') {
             document.getElementById('s4-sub').textContent = '点击卡片查看完整发言';
             setRingAll('done');
+            document.getElementById('btn-next').style.display = 'block';
           } else if (ev.type === 'error') {
             showError('s4-error', ev.message);
           }
@@ -861,9 +1127,15 @@ function updateS4Card(nameOrId, text, isDone) {
   if (!card) return;
 
   const statusLabel = isDone ? '发言完毕 ↗' : (text ? '发言中…' : '等待发言');
-  const preview = text
-    ? `<div class="ocard-t${!isDone ? ' cur' : ''}">${escHtml(text)}</div>`
-    : `<div class="ocard-t"><span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span></div>`;
+  let preview;
+  if (!text) {
+    preview = `<div class="ocard-t"><span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span></div>`;
+  } else if (isDone) {
+    // 完成后渲染 markdown，但限制高度
+    preview = `<div class="ocard-t md-body" style="-webkit-line-clamp:3;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden">${md(text)}</div>`;
+  } else {
+    preview = `<div class="ocard-t cur">${escHtml(text)}</div>`;
+  }
 
   card.className = 'ocard' + (isDone ? ' on' : '');
   card.innerHTML = `<div class="ocard-n">${p.emoji} ${p.name} · ${statusLabel}</div>${preview}`;
@@ -891,6 +1163,531 @@ function openSpeech(personaId) {
 function closeSpeech() {
   document.getElementById('view-speech').style.display = 'none';
   document.getElementById('view-step').style.display = 'flex';
+}
+
+// ── S5: 提炼冲突维度 ─────────────────────────────────────
+let s5RawText = '';
+let s5SelectedDims = new Set();
+
+async function initS5() {
+  s5RawText = '';
+  s5SelectedDims.clear();
+  document.getElementById('s5-sub').textContent = '主持人正在提炼冲突…';
+  document.getElementById('s5-dims').innerHTML = '';
+  document.getElementById('s5-raw').innerHTML = '';
+  document.getElementById('s5-loading').style.display = 'block';
+  document.getElementById('s5-action').style.display = 'none';
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/dimensions`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'facilitator_chunk') {
+            s5RawText += ev.chunk;
+            document.getElementById('s5-loading').style.display = 'none';
+            document.getElementById('s5-raw').innerHTML = md(s5RawText);
+          } else if (ev.type === 'facilitator_done') {
+            // 解析维度
+            renderS5Dims(s5RawText);
+          } else if (ev.type === 'step_done') {
+            document.getElementById('s5-raw').innerHTML = '';
+            const isConsensus = s5RawText.includes('一边倒结论');
+            document.getElementById('s5-sub').textContent = isConsensus ? '幕僚意见一致，无需辩论' : '选择要深入辩论的维度';
+            if (isConsensus) {
+              document.getElementById('btn-next').style.display = 'block';
+            } else {
+              document.getElementById('s5-action').style.display = 'block';
+            }
+          } else if (ev.type === 'error') {
+            showError('s5-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) { showError('s5-error', '生成失败：' + e.message); }
+}
+
+function renderS5Dims(text) {
+  const container = document.getElementById('s5-dims');
+  container.innerHTML = '';
+
+  // 检测一边倒结论
+  const consensusMatch = text.match(/##\s*一边倒结论\s*\n([\s\S]*)/);
+  if (consensusMatch) {
+    const div = document.createElement('div');
+    div.style.cssText = 'padding:12px;border:1px solid rgba(255,255,255,.15);border-radius:7px;font-size:11px;color:rgba(255,255,255,.7);line-height:1.75';
+    div.innerHTML = `<div style="font-size:9px;color:rgba(255,255,255,.4);letter-spacing:1.5px;margin-bottom:8px">一边倒结论</div>` +
+      `<div class="md-body">${md(consensusMatch[1].trim())}</div>`;
+    container.appendChild(div);
+    return;
+  }
+
+  // 匹配 ## 维度标题
+  const h2Matches = [...text.matchAll(/##\s+(.+)\n([\s\S]*?)(?=\n##|$)/g)];
+  const dims = [];
+  if (h2Matches.length >= 1) {
+    h2Matches.forEach(m => {
+      dims.push({title: m[1].trim(), desc: m[2].trim()});
+    });
+  } else {
+    // fallback: 按段落分割
+    const paras = text.split(/\n\n+/).filter(p => p.trim().length > 10).slice(0, 4);
+    paras.forEach((p, i) => {
+      const lines = p.trim().split('\n');
+      const title = lines[0].replace(/^[#*\-\d.]+\s*/, '').trim();
+      const desc = lines.slice(1).join('\n').trim();
+      dims.push({title: title || `维度 ${i+1}`, desc});
+    });
+  }
+
+  if (dims.length === 0) {
+    document.getElementById('s5-raw').innerHTML = md(text);
+    return;
+  }
+
+  dims.forEach((d) => {
+    const card = document.createElement('div');
+    card.className = 'dcard';
+    card.dataset.dim = d.title;
+    card.innerHTML = `<div class="dcard-check"></div>
+      <div class="dcard-body">
+        <div class="dcard-title">${escHtml(d.title)}</div>
+        ${d.desc ? `<div class="dcard-desc md-body">${md(d.desc)}</div>` : ''}
+      </div>`;
+    card.onclick = () => toggleDim(card, d.title);
+    container.appendChild(card);
+  });
+}
+
+function toggleDim(card, title) {
+  if (s5SelectedDims.has(title)) {
+    s5SelectedDims.delete(title);
+    card.classList.remove('sel');
+    card.querySelector('.dcard-check').textContent = '';
+  } else {
+    if (s5SelectedDims.size >= 3) return;
+    s5SelectedDims.add(title);
+    card.classList.add('sel');
+    card.querySelector('.dcard-check').textContent = '✓';
+  }
+}
+
+function startDebate() {
+  // 按卡片在 DOM 中的顺序排列选中的维度
+  const allCards = [...document.querySelectorAll('#s5-dims .dcard')];
+  const dims = allCards
+    .filter(c => s5SelectedDims.has(c.dataset.dim))
+    .map(c => c.dataset.dim);
+  showStep('s6');
+  initS6(dims);
+}
+
+// ── S6: 辩论 ─────────────────────────────────────────────
+// 每个维度的状态
+let s6DimState = {};       // dimName -> {wrapEl, facilitatorText, done}
+let s6CurrentDim = null;    // 当前活跃维度名
+let s6Dims = [];           // 选中的所有维度
+let s6DimIndex = 0;        // 当前处理到第几个
+let s6PersonaTexts = {};   // name -> text（当前维度内）
+let s6FacilitatorText = '';
+let s6DimNavShown = false;
+
+async function initS6(dims) {
+  s6Dims = dims;
+  s6DimIndex = 0;
+  s6CurrentDim = null;
+  s6DimState = {};
+  s6PersonaTexts = {};
+  s6FacilitatorText = '';
+  s6DimNavShown = false;
+
+  document.getElementById('s6-msgs').innerHTML = '';
+  document.getElementById('s6-dim-nav').innerHTML = '';
+  document.getElementById('s6-dim-nav').style.display = 'none';
+  document.getElementById('s6-next-action').style.display = 'none';
+  document.getElementById('s6-sub').textContent = '幕僚们正在交锋…';
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/debate`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({dimensions: dims.length ? dims : undefined})
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'step_start' && ev.data?.dimension) {
+            // 新维度开始
+            const dim = ev.data.dimension;
+            if (!s6DimNavShown) {
+              // 首次：渲染维度导航（右上角）
+              renderS6DimNav();
+              s6DimNavShown = true;
+            }
+            // 切换到新维度
+            switchToDim(dim);
+            s6DimIndex++;
+            setRingAll('waiting');
+          } else if (ev.type === 'persona_start') {
+            s6PersonaTexts[ev.name] = '';
+            const p = PERSONAS.find(p => p.name === ev.name || p.id === ev.name);
+            const idx = PERSONAS.indexOf(p);
+            if (idx >= 0) setRingOne(idx, 'speaking');
+            appendDebateMsg(ev.name, '', true);
+          } else if (ev.type === 'persona_chunk') {
+            s6PersonaTexts[ev.name] = (s6PersonaTexts[ev.name] || '') + ev.chunk;
+            updateDebateMsg(ev.name, s6PersonaTexts[ev.name], true);
+          } else if (ev.type === 'persona_done') {
+            const p = PERSONAS.find(p => p.name === ev.name || p.id === ev.name);
+            const idx = PERSONAS.indexOf(p);
+            if (idx >= 0) setRingOne(idx, 'done');
+            updateDebateMsg(ev.name, s6PersonaTexts[ev.name] || '', false);
+          } else if (ev.type === 'facilitator_chunk') {
+            s6FacilitatorText += ev.chunk;
+            updateFacilitatorMsg(s6FacilitatorText, true);
+          } else if (ev.type === 'facilitator_done') {
+            updateFacilitatorMsg(s6FacilitatorText, false);
+            // 标记当前维度完成
+            if (s6CurrentDim && s6DimState[s6CurrentDim]) {
+              s6DimState[s6CurrentDim].done = true;
+              updateS6DimNavState();
+            }
+          } else if (ev.type === 'step_done') {
+            document.getElementById('s6-sub').textContent = '辩论完成';
+            setHostState('speaking');
+            document.getElementById('s6-next-action').style.display = 'block';
+          } else if (ev.type === 'error') {
+            showError('s6-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) { showError('s6-error', '生成失败：' + e.message); }
+}
+
+function renderS6DimNav() {
+  const nav = document.getElementById('s6-dim-nav');
+  nav.innerHTML = '';
+  s6Dims.forEach((dim, i) => {
+    s6DimState[dim] = { wrapEl: null, facilitatorText: '', done: false };
+    const chip = document.createElement('div');
+    chip.id = 's6-dim-chip-' + i;
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.15);font-size:9.5px;color:rgba(255,255,255,.4);margin-right:5px;cursor:default;transition:all .2s';
+    chip.innerHTML = `<span>${escHtml(dim)}</span><span id="s6-dim-dot-${i}" style="width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.25)"></span>`;
+    nav.appendChild(chip);
+  });
+  nav.style.display = 'block';
+}
+
+function updateS6DimNavState() {
+  s6Dims.forEach((dim, i) => {
+    const chip = document.getElementById('s6-dim-chip-' + i);
+    const dot = document.getElementById('s6-dim-dot-' + i);
+    if (!chip || !dot) return;
+    const state = s6DimState[dim];
+    if (i < s6DimIndex || (i === s6DimIndex && state?.done)) {
+      // 已完成：变亮
+      chip.style.color = 'rgba(255,255,255,.8)';
+      chip.style.borderColor = 'rgba(255,255,255,.4)';
+      dot.style.background = 'rgba(255,255,255,.6)';
+    } else if (i === s6DimIndex) {
+      // 当前：高亮
+      chip.style.color = '#fff';
+      chip.style.borderColor = 'rgba(255,255,255,.6)';
+      dot.style.background = '#fff';
+    } else {
+      // 未开始：暗淡
+      chip.style.color = 'rgba(255,255,255,.3)';
+      chip.style.borderColor = 'rgba(255,255,255,.1)';
+      dot.style.background = 'rgba(255,255,255,.15)';
+    }
+  });
+}
+
+function switchToDim(dim) {
+  // 隐藏当前维度
+  if (s6CurrentDim && s6DimState[s6CurrentDim]?.wrapEl) {
+    s6DimState[s6CurrentDim].wrapEl.style.display = 'none';
+  }
+  // 创建新的维度 wrapper
+  const container = document.getElementById('s6-msgs');
+  const wrap = document.createElement('div');
+  wrap.className = 'db-dim-wrap active';
+  wrap.id = 's6-dim-wrap-' + dim;
+
+  const header = document.createElement('div');
+  header.className = 'db-dim-header';
+  header.textContent = '▌ ' + dim;
+  wrap.appendChild(header);
+  container.appendChild(wrap);
+
+  s6CurrentDim = dim;
+  s6FacilitatorText = '';
+  s6PersonaTexts = {};
+  s6DimState[dim].wrapEl = wrap;
+  updateS6DimNavState();
+}
+
+function appendDebateMsg(nameOrId, text, streaming) {
+  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
+  const emoji = p ? p.emoji : '🎙️';
+  const name = p ? p.name : nameOrId;
+  const wrap = s6CurrentDim ? (s6DimState[s6CurrentDim]?.wrapEl || document.getElementById('s6-msgs')) : document.getElementById('s6-msgs');
+  const div = document.createElement('div');
+  div.className = 'dbmsg' + (streaming ? ' streaming' : '');
+  div.id = 's6-msg-' + (p ? p.id : nameOrId) + '-' + s6DimIndex;
+  div.innerHTML = `<div class="dbmsg-hdr"><div class="dbmsg-av">${emoji}</div><div class="dbmsg-name">${escHtml(name)}</div></div>
+    <div class="dbmsg-text">${escHtml(text)}</div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function updateDebateMsg(nameOrId, text, streaming) {
+  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
+  const id = 's6-msg-' + (p ? p.id : nameOrId) + '-' + s6DimIndex;
+  const div = document.getElementById(id);
+  if (!div) { appendDebateMsg(nameOrId, text, streaming); return; }
+  div.className = 'dbmsg' + (streaming ? ' streaming' : '');
+  const textEl = div.querySelector('.dbmsg-text');
+  if (streaming) {
+    textEl.textContent = text;
+  } else {
+    textEl.innerHTML = `<div class="md-body">${md(text)}</div>`;
+  }
+  div.parentElement.scrollTop = div.parentElement.scrollHeight;
+}
+
+function updateFacilitatorMsg(text, streaming) {
+  const wrap = s6CurrentDim ? (s6DimState[s6CurrentDim]?.wrapEl || document.getElementById('s6-msgs')) : document.getElementById('s6-msgs');
+  let div = document.getElementById('s6-facilitator-' + s6DimIndex);
+  if (!div) {
+    div = document.createElement('div');
+    div.id = 's6-facilitator-' + s6DimIndex;
+    div.className = 'dbmsg db-facilitator' + (streaming ? ' streaming' : '');
+    div.innerHTML = `<div class="dbmsg-hdr"><div class="dbmsg-av">🎙️</div><div class="dbmsg-name">主持人 · 综合</div></div>
+      <div class="dbmsg-text"></div>`;
+    wrap.appendChild(div);
+  }
+  div.className = 'dbmsg db-facilitator' + (streaming ? ' streaming' : '');
+  div.querySelector('.dbmsg-text').innerHTML = md(text);
+  div.parentElement.scrollTop = div.parentElement.scrollHeight;
+}
+
+// ── S7: 汇总洞察 ─────────────────────────────────────────
+let s7FullText = '';
+
+async function initS7() {
+  s7FullText = '';
+  document.getElementById('s7-sub').textContent = '记录员正在整理…';
+  document.getElementById('s7-content').innerHTML = '';
+  document.getElementById('s7-loading').style.display = 'block';
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/summary`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'facilitator_chunk') {
+            s7FullText += ev.chunk;
+            document.getElementById('s7-loading').style.display = 'none';
+            document.getElementById('s7-content').innerHTML = `<div class="md-body cur">${md(s7FullText)}</div>`;
+          } else if (ev.type === 'facilitator_done') {
+            document.getElementById('s7-content').innerHTML = `<div class="md-body">${md(s7FullText)}</div>
+              <div style="display:flex;justify-content:flex-end;margin-top:12px">
+                <button class="btn btn-w" onclick="showStep('s8');initS8()">摘果子 →</button>
+              </div>`;
+          } else if (ev.type === 'step_done') {
+            document.getElementById('s7-sub').textContent = '洞察已生成';
+          } else if (ev.type === 'error') {
+            showError('s7-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) { showError('s7-error', '生成失败：' + e.message); }
+}
+
+// ── S8: 摘果子 ───────────────────────────────────────────
+let s8FullText = '';
+let s8Done = false; // 是否已完成过（写入了 user-wiki）
+
+async function initS8() {
+  s8FullText = '';
+  s8Done = false;
+  document.getElementById('s8-sub').textContent = '幕僚正在评价你…';
+  document.getElementById('s8-evals').innerHTML = '';
+  document.getElementById('s8-items').innerHTML = '';
+  document.getElementById('s8-raw').innerHTML = '';
+  document.getElementById('s8-reflection-area').style.display = 'none';
+  document.getElementById('s8-complete-area').style.display = 'none';
+  document.getElementById('s8-done').style.display = 'none';
+
+  const personaTexts = {};
+
+  try {
+    const resp = await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/harvest`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream: true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === 'persona_start') {
+            personaTexts[ev.name] = '';
+            appendEvalCard(ev.name, '', true);
+          } else if (ev.type === 'persona_chunk') {
+            personaTexts[ev.name] = (personaTexts[ev.name] || '') + ev.chunk;
+            updateEvalCard(ev.name, personaTexts[ev.name], true);
+          } else if (ev.type === 'persona_done') {
+            updateEvalCard(ev.name, personaTexts[ev.name] || '', false);
+          } else if (ev.type === 'facilitator_chunk') {
+            s8FullText += ev.chunk;
+            document.getElementById('s8-raw').innerHTML = `<div class="md-body cur">${md(s8FullText)}</div>`;
+          } else if (ev.type === 'facilitator_done') {
+            document.getElementById('s8-sub').textContent = '勾选要执行的行动，写下你的心得';
+            // 渲染 todo 列表
+            renderS8Items(s8FullText);
+            // 显示案主心得输入区和完成按钮
+            document.getElementById('s8-reflection-area').style.display = 'block';
+            document.getElementById('s8-complete-area').style.display = 'block';
+            document.getElementById('s8-raw').innerHTML = '';
+          } else if (ev.type === 'step_done') {
+            // 不再在这里显示 s8-done，等用户点完成
+          } else if (ev.type === 'error') {
+            showError('s8-error', ev.message);
+          }
+        } catch {}
+      }
+    }
+  } catch(e) { showError('s8-error', '生成失败：' + e.message); }
+}
+
+function appendEvalCard(nameOrId, text, streaming) {
+  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
+  const emoji = p ? p.emoji : '🎙️';
+  const name = p ? p.name : nameOrId;
+  const id = 's8-eval-' + (p ? p.id : nameOrId);
+  const container = document.getElementById('s8-evals');
+  const div = document.createElement('div');
+  div.id = id;
+  div.className = 'dbmsg' + (streaming ? ' streaming' : '');
+  div.innerHTML = `<div class="dbmsg-hdr"><div class="dbmsg-av">${emoji}</div><div class="dbmsg-name">${escHtml(name)} · 对你的评价</div></div>
+    <div class="dbmsg-text">${streaming ? '' : (text ? `<div class="md-body">${md(text)}</div>` : '')}</div>`;
+  container.appendChild(div);
+}
+
+function updateEvalCard(nameOrId, text, streaming) {
+  const p = PERSONAS.find(p => p.name === nameOrId || p.id === nameOrId);
+  const id = 's8-eval-' + (p ? p.id : nameOrId);
+  const div = document.getElementById(id);
+  if (!div) { appendEvalCard(nameOrId, text, streaming); return; }
+  div.className = 'dbmsg' + (streaming ? ' streaming' : '');
+  const textEl = div.querySelector('.dbmsg-text');
+  if (streaming) {
+    textEl.textContent = text;
+  } else {
+    textEl.innerHTML = `<div class="md-body">${md(text)}</div>`;
+  }
+}
+
+function renderS8Items(text) {
+  const container = document.getElementById('s8-items');
+  container.innerHTML = '';
+  const lines = text.split('\n');
+  const items = [];
+  for (const line of lines) {
+    const listMatch = line.match(/^[-*]\s+(.+)/) || line.match(/^\d+\.\s+(.+)/);
+    if (listMatch) {
+      items.push({ text: listMatch[1].trim(), meta: '' });
+    }
+  }
+
+  if (items.length === 0) return;
+
+  items.forEach((item) => {
+    const div = document.createElement('div');
+    div.className = 'aitem';
+    div.innerHTML = `<div class="aitem-check"></div>
+      <div class="aitem-body">
+        <div class="aitem-text">${escHtml(item.text)}</div>
+        ${item.meta ? `<div class="aitem-meta">${escHtml(item.meta)}</div>` : ''}
+      </div>`;
+    div.onclick = () => {
+      div.classList.toggle('checked');
+      div.querySelector('.aitem-check').textContent = div.classList.contains('checked') ? '✓' : '';
+    };
+    container.appendChild(div);
+  });
+}
+
+async function completeS8() {
+  if (s8Done) return;
+  const btn = document.getElementById('s8-complete-btn');
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = '存档中…';
+
+  const reflection = document.getElementById('s8-reflection')?.value.trim() ?? '';
+  const checkedTodos = [...document.querySelectorAll('#s8-items .aitem.checked')]
+    .map(el => el.querySelector('.aitem-text')?.textContent?.trim() ?? '');
+
+  try {
+    await fetch(`/api/projects/${projectId}/sessions/${sessionId}/steps/complete`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ reflection, checkedTodos })
+    });
+
+    s8Done = true;
+    document.getElementById('s8-reflection-area').style.display = 'none';
+    document.getElementById('s8-complete-area').style.display = 'none';
+    document.getElementById('s8-done').style.display = 'block';
+    setHostState('done');
+  } catch(e) {
+    showError('s8-error', '存档失败：' + e.message);
+    btn.disabled = false;
+    btn.textContent = '完成，存档到 User Wiki →';
+  }
 }
 
 // ── HELPERS ─────────────────────────────────────────────
@@ -940,9 +1737,21 @@ if (!projectId) {
           } else if (step === 2) {
             showStep('s3');
             initS3();
-          } else if (step >= 3) {
+          } else if (step === 3) {
             showStep('s4');
             initS4();
+          } else if (step === 4) {
+            showStep('s5');
+            initS5();
+          } else if (step === 5) {
+            showStep('s6');
+            initS6([]);
+          } else if (step === 6) {
+            showStep('s7');
+            initS7();
+          } else if (step >= 7) {
+            showStep('s8');
+            initS8();
           } else {
             showStep('s1');
           }

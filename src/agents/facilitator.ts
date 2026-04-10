@@ -8,7 +8,7 @@
 
 import { createAgent } from "@codeany/open-agent-sdk";
 import type { Agent } from "@codeany/open-agent-sdk";
-import type { IncomingMessage, ServerResponse } from "http";
+import type { ServerResponse } from "http";
 import { sendSSE } from "../utils/sse.js";
 
 // ─── 系统提示词 ────────────────────────────────────────────────────────────────
@@ -78,6 +78,9 @@ export async function runFacilitator(
 
   for await (const event of agent.query(prompt)) {
     const e = event as any;
+    console.log('[facilitator] event type:', e.type, e.subtype ?? '');
+    if (e.type === 'result') console.log('[facilitator] result detail:', JSON.stringify(e));
+    if (e.type === 'system' && e.subtype === 'status') console.log('[facilitator] status:', e.message);
     if (e.type === "assistant") {
       const text = e.message?.content
         ?.filter((b: any) => b.type === "text")

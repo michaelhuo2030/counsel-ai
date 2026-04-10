@@ -33,29 +33,39 @@ export async function runSecretary(
   prompt: string,
   res: ServerResponse
 ): Promise<string> {
-  const agent = createAgent({
-    model: "claude-sonnet-4-6",
-    systemPrompt: SECRETARY_SYSTEM_PROMPT,
-    maxTurns: 3,
-    allowedTools: [],
-  });
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const agent = createAgent({
+      model: "claude-sonnet-4-6",
+      systemPrompt: SECRETARY_SYSTEM_PROMPT,
+      maxTurns: 3,
+      allowedTools: [],
+    });
 
-  let fullText = "";
+    let fullText = "";
 
-  for await (const event of agent.query(prompt)) {
-    const e = event as any;
-    if (e.type === "assistant") {
-      const text = e.message?.content
-        ?.filter((b: any) => b.type === "text")
-        .map((b: any) => b.text)
-        .join("") ?? "";
-      if (text) {
-        fullText += text;
-        sendSSE(res, { type: "facilitator_chunk", chunk: text });
+    for await (const event of agent.query(prompt)) {
+      const e = event as any;
+      if (e.type === "assistant") {
+        const text = e.message?.content
+          ?.filter((b: any) => b.type === "text")
+          .map((b: any) => b.text)
+          .join("") ?? "";
+        if (text) {
+          fullText += text;
+          sendSSE(res, { type: "facilitator_chunk", chunk: text });
+        }
       }
     }
+
+    if (fullText) {
+      sendSSE(res, { type: "facilitator_done" });
+      return fullText;
+    }
+
+    console.warn(`[secretary] attempt ${attempt} returned empty, retrying...`);
+    if (attempt < 3) await new Promise(r => setTimeout(r, 1000 * attempt));
   }
 
   sendSSE(res, { type: "facilitator_done" });
-  return fullText;
+  return "";
 }

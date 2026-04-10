@@ -12,11 +12,18 @@ import {
   writeOpinionFile,
   readAllOpinions,
   updateSessionStep,
+  appendUserWiki,
 } from "../session/manager.js";
-import { chatWithFacilitator, runFacilitator, deleteFacilitatorAgent } from "../agents/facilitator.js";
-import { runAllPersonas, runSelectedPersonas } from "../agents/persona-agent.js";
+import { chatWithFacilitator, deleteFacilitatorAgent } from "../agents/facilitator.js";
+import { runPersona, runAllPersonas, runSelectedPersonas } from "../agents/persona-agent.js";
 import { runSecretary } from "../agents/secretary.js";
 import { PERSONAS } from "../personas/index.js";
+import {
+  factsUserPrompt, factsHistorySection,
+  opinionsPrompt, dimensionsPrompt,
+  debatePersonaPrompt, debateFacilitatorPrompt,
+  summaryPrompt, harvestEvalPrompt, harvestTodoPrompt,
+} from "../prompts.js";
 
 export async function handleStep(
   req: IncomingMessage,
@@ -37,11 +44,13 @@ export async function handleStep(
       case "opinions":  return await stepOpinions(req, res, projectId, sessionId);
       case "dimensions":return await stepDimensions(req, res, projectId, sessionId);
       case "debate":    return await stepDebate(req, res, projectId, sessionId);
+      case "complete":  return await stepComplete(req, res, projectId, sessionId);
       case "summary":   return await stepSummary(req, res, projectId, sessionId);
       case "harvest":   return await stepHarvest(req, res, projectId, sessionId);
       default: err(res, 404, `Unknown step: ${step}`);
     }
   } catch (e: any) {
+    console.error('[step error]', e);
     sendSSE(res, { type: "error", message: e.message });
     res.end();
   }
@@ -53,14 +62,16 @@ async function stepDefine(
   projectId: string, sessionId: string
 ) {
   const body = await readBody(req);
-  const { message, lock } = JSON.parse(body);
+  const { message, lock, conversation } = JSON.parse(body);
 
   const sessionKey = `${projectId}/${sessionId}`;
 
   if (lock) {
     // 用户点"锁定" — 写文件并结束
     const lockedContent = message || "（议题已锁定）";
-    await writeStepFile(projectId, sessionId, "01-defined.md", lockedContent);
+    // 若有完整对话则存对话，否则只存主持人结论
+    const fileContent = conversation || lockedContent;
+    await writeStepFile(projectId, sessionId, "01-defined.md", fileContent);
     await updateSessionStep(projectId, sessionId, 1, "done");
     deleteFacilitatorAgent(sessionKey);
     sendSSE(res, { type: "step_done", step: 2 });
@@ -87,7 +98,7 @@ async function stepDefine(
   res.end();
 }
 
-// ─── Step 3: 挖事实（12幕僚并行生成问题）─────────────────────────────────────
+// ─── Step 3: 挖事实（逐一问答模式）──────────────────────────────────────────
 async function stepFacts(
   req: IncomingMessage, res: ServerResponse,
   projectId: string, sessionId: string
@@ -95,8 +106,8 @@ async function stepFacts(
   const body = await readBody(req);
   const parsed = JSON.parse(body || "{}");
 
-  // POST with answers — 写答案文件
-  if (parsed.answers) {
+  // POST with answers — 写答案文件，结束本步
+  if (parsed.answers !== undefined) {
     await writeStepFile(projectId, sessionId, "02-facts-answers.md", parsed.answers);
     await updateSessionStep(projectId, sessionId, 2, "done");
     sendSSE(res, { type: "step_done", step: 3 });
@@ -104,18 +115,28 @@ async function stepFacts(
     return;
   }
 
-  // 生成问题
+  // 生成单个幕僚的问题（逐一模式）
+  // parsed.personaIndex: 当前要问的幕僚索引（0-based）
+  // parsed.previousQA: 之前的问答历史字符串
+  const personaIndex: number = parsed.personaIndex ?? 0;
+  const previousQA: string = parsed.previousQA ?? "";
+
   const rawInput = await readStepFile(projectId, sessionId, "00-raw-input.md") ?? "";
   const defined = await readStepFile(projectId, sessionId, "01-defined.md") ?? "";
 
-  const prompt = `## 案主困惑\n${rawInput}\n\n## 已锁定议题\n${defined}\n\n---\n请直接提出1-2个事实性问题（无需前言，直接以问题开头）：\n- 问题必须具体可回答\n- 每个问题单独一行\n- 不要任何开场白、介绍或解释\n- 直接以"你..."或"是否..."等问句形式开始`;
+  const persona = PERSONAS[personaIndex];
+  if (!persona) {
+    sendSSE(res, { type: "step_done", step: 3 });
+    res.end();
+    return;
+  }
 
-  const results = await runAllPersonas(prompt, res);
-  const questionsText = PERSONAS.map(p =>
-    `## ${p.name}（${p.emoji}）\n${results[p.id] ?? ""}`
-  ).join("\n\n");
+  const historySection = factsHistorySection(previousQA);
 
-  await writeStepFile(projectId, sessionId, "02-facts-questions.md", questionsText);
+  const prompt = factsUserPrompt(rawInput, defined, historySection);
+
+  await runPersona(persona.id, prompt, res);
+
   sendSSE(res, { type: "step_done", step: 3 });
   res.end();
 }
@@ -125,11 +146,24 @@ async function stepOpinions(
   req: IncomingMessage, res: ServerResponse,
   projectId: string, sessionId: string
 ) {
+  // 缓存：已生成则直接返回
+  const cached = await readAllOpinions(projectId, sessionId);
+  if (Object.keys(cached).length > 0) {
+    for (const [name, text] of Object.entries(cached)) {
+      sendSSE(res, { type: "persona_start", name });
+      sendSSE(res, { type: "persona_chunk", name, chunk: text });
+      sendSSE(res, { type: "persona_done", name });
+    }
+    sendSSE(res, { type: "step_done", step: 4 });
+    res.end();
+    return;
+  }
+
   const rawInput = await readStepFile(projectId, sessionId, "00-raw-input.md") ?? "";
   const defined = await readStepFile(projectId, sessionId, "01-defined.md") ?? "";
   const answers = await readStepFile(projectId, sessionId, "02-facts-answers.md") ?? "（案主未提供事实信息）";
 
-  const prompt = `## 案主困惑\n${rawInput}\n\n## 核心议题\n${defined}\n\n## 案主补充信息\n${answers}\n\n---\n请你从自己的独特视角出发，给出最核心的判断和建议。150字以内，直接给出最重要的1-2个洞见，不要客套。`;
+  const prompt = opinionsPrompt(rawInput, defined, answers);
 
   const results = await runAllPersonas(prompt, res);
 
@@ -146,24 +180,38 @@ async function stepOpinions(
 
 // ─── Step 5: 拆维度 ────────────────────────────────────────────────────────────
 async function stepDimensions(
-  req: IncomingMessage, res: ServerResponse,
+  _req: IncomingMessage, res: ServerResponse,
   projectId: string, sessionId: string
 ) {
+  // 缓存：已生成则直接返回
+  const cached = await readStepFile(projectId, sessionId, "04-dimensions.md");
+  if (cached) {
+    sendSSE(res, { type: "facilitator_chunk", chunk: cached });
+    sendSSE(res, { type: "facilitator_done" });
+    sendSSE(res, { type: "step_done", step: 5 });
+    res.end();
+    return;
+  }
+
+  console.log("test1")
+
   const opinions = await readAllOpinions(projectId, sessionId);
+  console.log('[dimensions] opinions keys:', Object.keys(opinions));
   const opinionsText = Object.entries(opinions)
     .map(([name, text]) => `### ${name}\n${text}`)
     .join("\n\n");
+  console.log('[dimensions] opinionsText length:', opinionsText.length);
 
-  const prompt = `以下是12位幕僚对案主议题的独立意见：\n\n${opinionsText}\n\n---\n请提炼3-6个核心冲突维度。每个维度格式：\n**维度名**：正方观点 vs 反方观点\n\n最后标注"建议辩论前3个维度"。`;
+  const prompt = dimensionsPrompt(opinionsText);
 
-  const text = await runFacilitator(prompt, res);
+  const text = await runSecretary(prompt, res);
   await writeStepFile(projectId, sessionId, "04-dimensions.md", text);
   await updateSessionStep(projectId, sessionId, 4, "done");
   sendSSE(res, { type: "step_done", step: 5 });
   res.end();
 }
 
-// ─── Step 6: 辩论 ─────────────────────────────────────────────────────────────
+// ─── Step 6: 辩论（按维度逐一辩论）──────────────────────────────────────────
 async function stepDebate(
   req: IncomingMessage, res: ServerResponse,
   projectId: string, sessionId: string
@@ -171,14 +219,22 @@ async function stepDebate(
   const body = await readBody(req);
   const { dimensions = [] } = JSON.parse(body || "{}");
 
+  // 缓存：已生成且无新维度传入则直接返回
+  const cached = await readStepFile(projectId, sessionId, "05-debate.md");
+  if (cached && dimensions.length === 0) {
+    sendSSE(res, { type: "facilitator_chunk", chunk: cached });
+    sendSSE(res, { type: "facilitator_done" });
+    sendSSE(res, { type: "step_done", step: 6 });
+    res.end();
+    return;
+  }
+
   // 持久化用户选择的维度
   if (dimensions.length > 0) {
     await writeStepFile(projectId, sessionId, "04-selected-dimensions.md", dimensions.join("\n"));
   }
 
-  const rawInput = await readStepFile(projectId, sessionId, "00-raw-input.md") ?? "";
   const defined = await readStepFile(projectId, sessionId, "01-defined.md") ?? "";
-  const dimensionsText = await readStepFile(projectId, sessionId, "04-dimensions.md") ?? "";
   const answers = await readStepFile(projectId, sessionId, "02-facts-answers.md") ?? "";
 
   // 若本次未传维度，尝试从文件读取之前的选择
@@ -189,26 +245,32 @@ async function stepDebate(
       effectiveDimensions = saved.trim().split("\n").filter(Boolean);
     }
   }
+  if (effectiveDimensions.length === 0) effectiveDimensions = ["核心议题"];
 
-  const selectedDims = effectiveDimensions.length > 0
-    ? `选中辩论的维度：${effectiveDimensions.join("、")}`
-    : `（使用所有维度）`;
+  const allDebateSections: string[] = [];
 
-  const prompt = `## 案主议题\n${defined}\n\n## 案主信息\n${answers}\n\n## 冲突维度\n${dimensionsText}\n\n${selectedDims}\n\n---\n请就每个选中的维度，给出你的立场（正方/反方/中间）和核心论点。100字以内。`;
+  // 针对每个维度，让所有幕僚发言，再由主持人提炼
+  for (const dim of effectiveDimensions) {
+    // 通知前端当前维度开始
+    sendSSE(res, { type: "step_start", step: -1, data: { dimension: dim } } as any);
 
-  const results = await runAllPersonas(prompt, res);
+    const prompt = debatePersonaPrompt(defined, answers, dim);
 
-  // Facilitator 提炼核心冲突
-  const allPositions = Object.entries(results)
-    .map(([id, text]) => {
-      const persona = PERSONAS.find(p => p.id === id);
-      return `### ${persona?.name ?? id}\n${text}`;
-    }).join("\n\n");
+    const results = await runAllPersonas(prompt, res);
 
-  const facilitatorPrompt = `以下是幕僚的辩论发言：\n\n${allPositions}\n\n---\n请对每个维度，提炼"核心冲突点 | 正方核心论点 | 反方核心论点"，简洁有力。`;
-  const summary = await runFacilitator(facilitatorPrompt, res);
+    const allPositions = Object.entries(results)
+      .map(([id, text]) => {
+        const persona = PERSONAS.find(p => p.id === id);
+        return `### ${persona?.name ?? id}\n${text}`;
+      }).join("\n\n");
 
-  const debateContent = `# 辩论记录\n\n## 幕僚发言\n\n${allPositions}\n\n## 主持人提炼\n\n${summary}`;
+    const facilitatorPrompt = debateFacilitatorPrompt(dim, allPositions);
+    const dimSummary = await runSecretary(facilitatorPrompt, res);
+
+    allDebateSections.push(`## 维度：${dim}\n\n### 幕僚发言\n\n${allPositions}\n\n### 主持人提炼\n\n${dimSummary}`);
+  }
+
+  const debateContent = `# 辩论记录\n\n${allDebateSections.join("\n\n---\n\n")}`;
   await writeStepFile(projectId, sessionId, "05-debate.md", debateContent);
   await updateSessionStep(projectId, sessionId, 5, "done");
   sendSSE(res, { type: "step_done", step: 6 });
@@ -220,12 +282,22 @@ async function stepSummary(
   req: IncomingMessage, res: ServerResponse,
   projectId: string, sessionId: string
 ) {
+  // 缓存：已生成则直接返回
+  const cached = await readStepFile(projectId, sessionId, "06-summary.md");
+  if (cached) {
+    sendSSE(res, { type: "facilitator_chunk", chunk: cached });
+    sendSSE(res, { type: "facilitator_done" });
+    sendSSE(res, { type: "step_done", step: 7 });
+    res.end();
+    return;
+  }
+
   const rawInput = await readStepFile(projectId, sessionId, "00-raw-input.md") ?? "";
   const defined = await readStepFile(projectId, sessionId, "01-defined.md") ?? "";
   const answers = await readStepFile(projectId, sessionId, "02-facts-answers.md") ?? "";
   const debate = await readStepFile(projectId, sessionId, "05-debate.md") ?? "";
 
-  const prompt = `## 原始困惑\n${rawInput}\n\n## 核心议题\n${defined}\n\n## 案主补充\n${answers}\n\n## 辩论记录\n${debate}\n\n---\n请生成完整的汇总报告（Step 7 格式）。`;
+  const prompt = summaryPrompt(rawInput, defined, answers, debate);
 
   const secretaryText = await runSecretary(prompt, res);
 
@@ -243,6 +315,31 @@ async function stepHarvest(
   const body = await readBody(req);
   const { personaIds } = JSON.parse(body || "{}");
 
+  // 缓存：已生成且未指定新 personaIds 则直接返回
+  const cachedHarvest = await readStepFile(projectId, sessionId, "07-harvest.md");
+  if (cachedHarvest && !personaIds?.length) {
+    // 解析幕僚评价部分（## 幕僚评价 和 ## 秘书整理 之间）
+    const evalsSection = cachedHarvest.match(/## 幕僚评价\n\n([\s\S]*?)(?=\n## 秘书整理|$)/)?.[1] ?? "";
+    const evalBlocks = evalsSection.split(/\n(?=### )/);
+    for (const block of evalBlocks) {
+      const m = block.match(/^### (.+?)\n([\s\S]*)$/);
+      if (!m) continue;
+      const [, name, text] = m;
+      sendSSE(res, { type: "persona_start", name });
+      sendSSE(res, { type: "persona_chunk", name, chunk: text.trim() });
+      sendSSE(res, { type: "persona_done", name });
+    }
+    // 秘书整理部分
+    const secretarySection = cachedHarvest.match(/## 秘书整理\n\n([\s\S]*)$/)?.[1] ?? "";
+    if (secretarySection) {
+      sendSSE(res, { type: "facilitator_chunk", chunk: secretarySection.trim() });
+      sendSSE(res, { type: "facilitator_done" });
+    }
+    sendSSE(res, { type: "step_done", step: 8 });
+    res.end();
+    return;
+  }
+
   const rawInput = await readStepFile(projectId, sessionId, "00-raw-input.md") ?? "";
   const summary = await readStepFile(projectId, sessionId, "06-summary.md") ?? "";
 
@@ -251,32 +348,29 @@ async function stepHarvest(
     ? personaIds.slice(0, 5)
     : PERSONAS.slice(0, 4).map(p => p.id);
 
-  const evalPrompt = `## 案主困惑\n${rawInput}\n\n## 本次讨论总结\n${summary}\n\n---\n请你对案主做一个直接的评价：\n1. 优点（1-2点）\n2. 盲区或风险（1-2点）\n3. 给他/她的一句话建议\n\n100字以内，直接说。`;
+  const evalPrompt = harvestEvalPrompt(rawInput, summary);
 
   const evals = await runSelectedPersonas(selectedIds, evalPrompt, res);
 
-  // Secretary 提取 to-do
-  const evalsText = Object.entries(evals)
-    .map(([id, text]) => {
-      const p = PERSONAS.find(x => x.id === id);
-      return `### ${p?.name ?? id}\n${text}`;
-    }).join("\n\n");
+  // 构建评价数据（供前端展示）
+  const evalsData = selectedIds.map(id => {
+    const p = PERSONAS.find(x => x.id === id);
+    return { id, name: p?.name ?? id, emoji: p?.emoji ?? "🎙️", text: evals[id] ?? "" };
+  });
 
-  const todoPrompt = `## 幕僚对案主的评价\n${evalsText}\n\n## 讨论总结\n${summary}\n\n---\n请生成 Step 8 格式的摘果子报告，包含 To-Do 清单和 User Wiki 更新。`;
+  const evalsText = evalsData
+    .map(e => `### ${e.name}\n${e.text}`)
+    .join("\n\n");
+
+  // Secretary 提取 to-do 和 user wiki
+  const todoPrompt = harvestTodoPrompt(evalsText, summary);
   const harvestText = await runSecretary(todoPrompt, res);
 
   const fullHarvest = `# 摘果子\n\n## 幕僚评价\n\n${evalsText}\n\n## 秘书整理\n\n${harvestText}`;
   await writeStepFile(projectId, sessionId, "07-harvest.md", fullHarvest);
 
-  // 解析 harvestText 中的 "User Wiki 更新" 部分并写入 user-wiki.md
-  const wikiMatch = harvestText.match(
-    /(?:^|\n)(?:#{1,6}\s*\*{0,2}User Wiki 更新\*{0,2}|\*{1,2}User Wiki 更新\*{1,2})\s*\n([\s\S]*?)(?=\n#{1,6}\s|\n\*{1,2}\S|$)/i
-  );
-  const wikiContent = wikiMatch ? wikiMatch[1].trim() : harvestText;
-  await writeStepFile(projectId, sessionId, "user-wiki.md", wikiContent);
-
   await updateSessionStep(projectId, sessionId, 7, "done");
-  sendSSE(res, { type: "step_done", step: 8 });
+  sendSSE(res, { type: "step_done", step: 8, data: { evals: evalsData } });
   res.end();
 }
 
@@ -284,7 +378,33 @@ async function stepHarvest(
 function stepNum(step: string): number {
   const map: Record<string, number> = {
     define: 2, facts: 3, opinions: 4,
-    dimensions: 5, debate: 6, summary: 7, harvest: 8,
+    dimensions: 5, debate: 6, summary: 7, harvest: 8, complete: 8,
   };
   return map[step] ?? 0;
+}
+
+// ─── Step 8 完成：写 user-wiki ────────────────────────────────────────────────
+export async function stepComplete(
+  req: IncomingMessage, res: ServerResponse,
+  projectId: string, sessionId: string
+) {
+  const body = await readBody(req);
+  const { reflection = "", checkedTodos = [] } = JSON.parse(body || "{}");
+
+  // 读取本次摘果子内容，取出 secretary 整理的 todo 部分
+  const harvest = await readStepFile(projectId, sessionId, "07-harvest.md") ?? "";
+  const secretarySection = harvest.match(/## 秘书整理\n\n([\s\S]*)$/)?.[1] ?? "";
+
+  // 提取 todo 列表
+  const todoLines = secretarySection
+    .split("\n")
+    .filter(line => line.match(/^[-*]\s+/));
+  const todosText = todoLines.join("\n");
+
+  // 拼接写入 wiki 的内容
+  const wikiContent = `## 案主心得\n${reflection}\n\n## To-Do 清单\n${todosText}\n\n## 已完成\n${checkedTodos.map((t: string) => `- [x] ${t}`).join("\n")}`;
+
+  await appendUserWiki(projectId, sessionId, wikiContent);
+
+  json(res, { ok: true });
 }

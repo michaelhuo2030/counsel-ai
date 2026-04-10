@@ -181,6 +181,26 @@ export async function readStepFile(
   return readFile(path, "utf-8");
 }
 
+// ─── User Wiki（持久增长）──────────────────────────────────────────────────────
+
+const USER_WIKI_FILENAME = "user-wiki.md";
+
+export async function readUserWiki(projectId: string): Promise<string | null> {
+  const path = join(projectDir(projectId), USER_WIKI_FILENAME);
+  if (!existsSync(path)) return null;
+  return readFile(path, "utf-8");
+}
+
+export async function appendUserWiki(projectId: string, sessionId: string, newContent: string): Promise<void> {
+  const path = join(projectDir(projectId), USER_WIKI_FILENAME);
+  const existing = existsSync(path) ? await readFile(path, "utf-8") : "";
+
+  const timestamp = new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" });
+  const section = `\n\n─── Session ${sessionId} · ${timestamp} ───\n\n${newContent.trim()}\n`;
+
+  await writeFile(path, existing + section, "utf-8");
+}
+
 export async function writeOpinionFile(
   projectId: string,
   sessionId: string,

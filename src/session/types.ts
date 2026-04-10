@@ -38,7 +38,7 @@ export interface SessionFiles {
 
 // SSE 事件格式（统一）
 export type SSEEvent =
-  | { type: "step_start"; step: number }
+  | { type: "step_start"; step: number; data?: unknown }
   | { type: "persona_start"; name: string }
   | { type: "persona_chunk"; name: string; chunk: string }
   | { type: "persona_done"; name: string }
